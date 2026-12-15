@@ -1,0 +1,65 @@
+# 第三方基线代码配置
+# 按环境分组记录
+
+uwgs-gs:
+  python: "3.10"
+  torch: "2.3.1+cu121"
+  cuda: "12.1"
+  packages:
+    - name: gaussian-splatting
+      repo: https://github.com/graphdeco-inria/gaussian-splatting
+      commit: ""
+      path: external/gaussian-splatting
+      install_notes: "使用自带 setup.py 安装，编译 CUDA 扩展"
+
+    - name: seasplat
+      repo: https://github.com/dxyang/seasplat
+      commit: ""
+      path: external/seasplat
+      install_notes: "依赖 gaussian-splatting，按其 README 安装"
+
+    - name: 2d-gaussian-splatting
+      repo: https://github.com/hbb1/2d-gaussian-splatting
+      commit: ""
+      path: external/2d-gaussian-splatting
+      install_notes: "自带 environment.yml，使用 conda 环境安装"
+
+    - name: PGSR
+      repo: https://github.com/zju3dv/PGSR
+      commit: ""
+      path: external/PGSR
+      install_notes: "按其 README 安装依赖"
+
+uwgs-ws:
+  python: "3.8"
+  torch: "2.4.1+cpu"
+  cuda: "None (CPU only)"
+  packages:
+    - name: water-splatting
+      repo: https://github.com/water-splatting/water-splatting
+      commit: ""
+      path: external/water-splatting
+      install_notes: "作者要求 Python 3.8, torch 2.1.2 + cu118，当前使用 CPU 版本"
+
+uwgs-ff:
+  python: "3.10"
+  torch: "2.5.1+cu121"
+  cuda: "12.1"
+  packages:
+    - name: Wat3R
+      repo: https://github.com/LSXI7/Wat3R
+      commit: ""
+      path: external/Wat3R
+      install_notes: "自带 environment.yaml，按其说明安装"
+
+    - name: Depth-Anything-3
+      repo: https://github.com/ByteDance-Seed/Depth-Anything-3
+      commit: ""
+      path: external/Depth-Anything-3
+      install_notes: "需要 torch >= 2，xformers；GIANT-1.1 权重需手动下载"
+
+    - name: vggt
+      repo: https://github.com/facebookresearch/vggt
+      commit: ""
+      path: external/vggt
+      install_notes: "按其 README 安装"

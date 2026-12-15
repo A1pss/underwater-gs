@@ -1,0 +1,11 @@
+# Pi agent project configuration
+skills:
+  - name: project-specific-rules
+    kind: prompt-template
+    template: |
+      # Project Rules
+      
+      ## Git Workflow
+      Always run `git pull` before starting any work, and always run `git pull` before committing changes.
+      
+      {{>system}}
