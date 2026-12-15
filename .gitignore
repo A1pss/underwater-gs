@@ -1,0 +1,30 @@
+# 第三方基线代码（按 envs/baselines.yaml 克隆）
+external/
+
+# 数据与输出（放在服务器的 $UWGS_DATA / $UWGS_OUT）
+data/
+outputs/
+*.ckpt
+*.pth
+*.pt
+*.safetensors
+*.ply
+*.npy
+*.npz
+*.mp4
+
+# 报告里的小图允许提交
+!reports/figs/*.jpg
+!reports/figs/*.png
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.ipynb_checkpoints/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
