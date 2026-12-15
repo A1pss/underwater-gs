@@ -1,6 +1,6 @@
 # Claude 与 pi-web 的协作约定
 
-三方分工：**Claude** 写任务和方案、核对结果、写论文；**pi-web** 在服务器上写代码和跑实验；**Alps** 合并 PR、做取舍决定。双方只通过本仓库交换信息，不依赖聊天记录。
+三方分工：**Claude** 写任务和方案、核对结果、写论文；**pi-web** 在服务器上写代码和跑实验；**Alps** 做取舍决定。双方只通过本仓库交换信息，不依赖聊天记录。
 
 ## 任务流转
 
@@ -8,7 +8,7 @@
 Claude 写 tasks/Txxx-简称.md，总表登记为「待开始」
         │
         ▼
-pi-web 开分支 pi/Txxx-简称，总表改为「进行中」
+pi-web 开始任务，总表改为「进行中」
         │
         ▼
 pi-web 写代码、跑实验，写 reports/Txxx.md
@@ -16,11 +16,11 @@ pi-web 写代码、跑实验，写 reports/Txxx.md
         ├── 卡住 → 报告状态写「受阻」，列出问题 → Claude 回复（见下文“提问与回复”）
         │
         ▼
-pi-web 开 PR，总表改为「待核对」
+pi-web 推送到 main，总表改为「待核对」
         │
         ▼
-Claude 核对报告与结果 → 通过：Alps 合并，总表改为「完成」
-                       → 不通过：在 PR 或报告里写修改意见，回到 pi-web
+Claude 核对报告与结果 → 通过：总表改为「完成」
+                       → 不通过：在报告末尾写修改意见，回到 pi-web
 ```
 
 ## 任务状态
@@ -66,7 +66,7 @@ pi-web 写在 `reports/Txxx.md`：
 # Txxx 报告：任务标题
 
 - 状态：进行中 / 受阻 / 待核对
-- 分支 / PR：pi/Txxx-简称，#PR 号
+- 相关提交：commit hash 列表
 - 最后更新：YYYY-MM-DD
 
 ## 结论
@@ -94,14 +94,14 @@ conda 环境名、关键依赖版本、GPU、CUDA 版本。
 - Claude 的回复写在同一份报告末尾的“Claude 回复”一节，按问题编号逐条回答；需要改任务时直接修改任务说明并在总表备注。
 - 紧急或需要用户决定的事，由 Claude 转告 Alps。
 
-## 分支规则
+## 提交规则
 
-| 谁 | 分支 | 合入方式 |
-| --- | --- | --- |
-| pi-web | `pi/Txxx-简称` | PR → `main`，Alps 合并 |
-| Claude | `claude/...` | PR → `main`，Alps 合并 |
+Claude 和 pi-web 都直接在 `main` 上提交和推送，不开分支、不走 PR。
 
-不要直接推送 `main`，不要改写别人的分支历史。
+- 提交信息以任务号开头，例如 `[T003] 添加 WaterSplatting 训练脚本`；Claude 的文档类提交用 `[docs]`。
+- 推送前先 `git pull --rebase origin main`。遇到冲突时只解决自己改动的部分，拿不准就在报告里说明。
+- 不要 force push，不要改写已推送的历史。
+- 双方改动的目录基本不重叠：Claude 主要改 `tasks/`、`docs/`、报告末尾的“Claude 回复”；pi-web 改代码、`envs/`、`results/`、`reports/`。
 
 ## 结果文件约定
 

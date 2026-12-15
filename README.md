@@ -33,7 +33,7 @@ underwater-gs/
 ├── docs/
 │   ├── refs.bib         # Zotero + Better BibTeX 自动导出，不要手改
 │   ├── papers/          # 每篇文献一份 markdown 笔记，文件名 = citekey
-│   ├── collaboration.md # Claude 与 pi-web 的协作约定（任务流转、分支、汇报格式）
+│   ├── collaboration.md # Claude 与 pi-web 的协作约定（任务流转、提交规则、汇报格式）
 │   └── metrics.md       # 统一评价指标的定义（所有实验以此为准）
 ├── tasks/               # Claude 写的任务说明，tasks/README.md 是任务总表
 ├── reports/             # pi-web 写的任务报告，一个任务一份
@@ -52,7 +52,7 @@ underwater-gs/
 ## 怎么协作
 
 1. Claude 在 `tasks/` 新建任务说明 `Txxx-简称.md`，并在 [tasks/README.md](tasks/README.md) 总表登记。
-2. pi-web 在任务分支上完成任务，写 `reports/Txxx.md`，开 PR 合入 `main`。
+2. pi-web 完成任务，写 `reports/Txxx.md`，直接提交并推送到 `main`。
 3. Claude 读报告、核对结果，给出下一步任务或修改意见。
 
 完整规则见 [docs/collaboration.md](docs/collaboration.md)。
