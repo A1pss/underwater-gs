@@ -2,8 +2,8 @@
 external/
 
 # 数据与输出（放在服务器的 $UWGS_DATA / $UWGS_OUT）
-data/
-outputs/
+/data/
+/outputs/
 *.ckpt
 *.pth
 *.pt
