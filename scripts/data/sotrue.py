@@ -6,7 +6,9 @@ raw/sotrue/ 下需要：
 输出 processed/sotrue/turbid{l}_trial{t}/：
   images/        左目图像，按左目标定去畸变（保持原内参 K，PINHOLE），每 --stride 帧取一帧
   poses_gt.txt   电机编码器真值位姿（官方插值到图像时刻），转成 world-to-camera
-  sparse/0/      COLMAP 默认参数（SIFT + 顺序匹配 + 增量建图）的结果，固定 PINHOLE 内参
+  sparse/0/      用真值位姿三角化的 COLMAP 模型（米制），供 3DGS 系方法初始化；各浊度档位姿一致，
+                 实验只受浊度影响、不受 SfM 失败影响
+  sparse_sfm/0/  COLMAP 默认参数（SIFT + 顺序匹配 + 增量建图）的结果（若成功），注册率与误差记进 meta.json
   split.json     i % 8 == 0 为测试
   meta.json      浊度、帧数、COLMAP 注册率、与真值轨迹 Sim3 对齐的误差
 各浊度档取同样的帧号，因为是同一条轨迹的重复，帧号相同的图像视角接近。
@@ -92,7 +94,8 @@ def umeyama(src, dst):
     return s, R, mu_d - s * R @ mu_s
 
 
-def run_colmap(out, K, wh):
+def run_colmap(out, K, wh, gt_poses):
+    """先做 SfM（记录注册率），再用同一数据库的特征匹配 + 真值位姿三角化出 sparse/0。"""
     work = out / "colmap_work"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
@@ -106,14 +109,29 @@ def run_colmap(out, K, wh):
     mo.ba_refine_focal_length = False
     mo.ba_refine_principal_point = False
     mo.ba_refine_extra_params = False
-    maps = pycolmap.incremental_mapping(db, out / "images", work, options=mo)
-    if not maps:
-        return None, 0
-    best = max(maps.values(), key=lambda r: r.num_reg_images())
+    maps = pycolmap.incremental_mapping(db, out / "images", work / "sfm", options=mo)
+    best = max(maps.values(), key=lambda r: r.num_reg_images()) if maps else None
+    if best is not None:
+        (out / "sparse_sfm/0").mkdir(parents=True, exist_ok=True)
+        best.write(out / "sparse_sfm/0")
+
+    # 真值位姿模型：写成 COLMAP 文本格式（图像 id 与数据库一致），再三角化
+    database = pycolmap.Database.open(str(db)) if hasattr(pycolmap.Database, "open") else pycolmap.Database(str(db))
+    name2id = {im.name: im.image_id for im in database.read_all_images()}
+    cam_id = database.read_all_cameras()[0].camera_id
+    database.close()
+    txt = work / "gt_model"
+    txt.mkdir()
+    (txt / "cameras.txt").write_text(f"{cam_id} PINHOLE {wh[0]} {wh[1]} {K[0,0]} {K[1,1]} {K[0,2]} {K[1,2]}\n")
+    (txt / "points3D.txt").write_text("")
+    with open(txt / "images.txt", "w") as f:
+        for n, (qw, qx, qy, qz, tx, ty, tz) in gt_poses.items():
+            f.write(f"{name2id[n]} {qw} {qx} {qy} {qz} {tx} {ty} {tz} {cam_id} {n}\n\n")
+    gt_rec = pycolmap.Reconstruction(str(txt))
     (out / "sparse/0").mkdir(parents=True, exist_ok=True)
-    best.write(out / "sparse/0")
+    tri = pycolmap.triangulate_points(gt_rec, db, out / "images", out / "sparse/0", options=mo)
     shutil.rmtree(work)
-    return best, len(maps)
+    return best, len(maps), tri
 
 
 def process(level, trial, stride, do_colmap):
@@ -131,6 +149,7 @@ def process(level, trial, stride, do_colmap):
     for n in frames:
         im = cv2.imread(str(src / "left" / n), cv2.IMREAD_UNCHANGED)
         cv2.imwrite(str(out / "images" / n), cv2.remap(im, m1, m2, cv2.INTER_LINEAR))
+    gt_w2c = {}
     with open(out / "poses_gt.txt", "w") as f:
         f.write("# 文件名 qw qx qy qz tx ty tz（world-to-camera，编码器真值，单位米，水池任意原点）\n")
         for n in frames:
@@ -138,6 +157,7 @@ def process(level, trial, stride, do_colmap):
             Rwc = Rcw.T
             t = -Rwc @ poses[n]["xyz"]
             qx, qy, qz, qw = Rotation.from_matrix(Rwc).as_quat()
+            gt_w2c[n] = (qw, qx, qy, qz, t[0], t[1], t[2])
             f.write(f"{n} {qw:.10f} {qx:.10f} {qy:.10f} {qz:.10f} {t[0]:.10f} {t[1]:.10f} {t[2]:.10f}\n")
     split = {"train": [n for i, n in enumerate(frames) if i % 8 != 0],
              "test": [n for i, n in enumerate(frames) if i % 8 == 0]}
@@ -163,11 +183,13 @@ def process(level, trial, stride, do_colmap):
         "license": "见 SOTRUE 仓库",
     }
     if do_colmap:
-        rec, n_models = run_colmap(out, K, wh)
+        rec, n_models, tri = run_colmap(out, K, wh, gt_w2c)
         reg = rec.num_reg_images() if rec else 0
         meta.update(colmap_models=n_models, colmap_registered=reg,
                     registration_rate=round(reg / len(frames), 4),
-                    colmap_points3D=rec.num_points3D() if rec else 0)
+                    colmap_points3D=rec.num_points3D() if rec else 0,
+                    gtpose_points3D=tri.num_points3D(),
+                    gtpose_mean_reproj_error=float(tri.compute_mean_reprojection_error()))
         if rec and reg >= 3:
             est, gt = [], []
             for im in rec.images.values():
@@ -187,7 +209,7 @@ def process(level, trial, stride, do_colmap):
             meta.update(sim3_ate_rmse_m=float(np.sqrt((err ** 2).mean())), sim3_scale=float(s),
                         rot_diff_deg_median=float(np.median(dang)), rot_diff_deg_max=float(np.max(dang)))
     (out / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
-    print(name, {k: meta.get(k) for k in ("num_images", "registration_rate", "sim3_ate_rmse_m", "rot_diff_deg_median", "turbidity_ntu_measured_median")})
+    print(name, {k: meta.get(k) for k in ("num_images", "registration_rate", "gtpose_points3D", "gtpose_mean_reproj_error", "sim3_ate_rmse_m", "rot_diff_deg_median", "turbidity_ntu_measured_median")})
 
 
 def main():
