@@ -1,5 +1,7 @@
 # T002 下载并整理数据集
 
+> 数据集由用户 Alps 下载（节省代理流量，见 AGENTS.md“下载与流量”）。代理先列出每个数据集要下载的文件、链接、体积和目标路径交给用户，拿到数据后再整理。
+
 - 依赖：T001（需要 `$UWGS_DATA` 与 `uwgs-gs` 环境里的 COLMAP 或 pycolmap）
 - 对应工作计划：第 5 步
 - 产出：`$UWGS_DATA/raw/`、`$UWGS_DATA/processed/` 下的数据，`scripts/data/` 下的下载与整理脚本，`docs/datasets.md` 数据说明，`reports/T002.md`
