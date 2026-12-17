@@ -1,65 +1,81 @@
-# 第三方基线代码配置
-# 按环境分组记录
+# 第三方基线代码：仓库地址、commit hash、所用环境
+# 全部克隆在 external/<name>（已被 git 忽略），子模块用 --recursive 拉取
+# 重建：git clone --recursive <repo> external/<name> && git -C external/<name> checkout <commit> && git -C external/<name> submodule update --init --recursive
+# 环境安装脚本见 envs/install/*.sh，汇总入口 envs/setup.sh
 
 uwgs-gs:
   python: "3.10"
   torch: "2.3.1+cu121"
-  cuda: "12.1"
+  nvcc: "12.2（系统 /usr/local/cuda-12.2）"
   packages:
     - name: gaussian-splatting
       repo: https://github.com/graphdeco-inria/gaussian-splatting
-      commit: ""
+      commit: 54c035f7834b564019656c3e3fcc3646292f727d
+      commit_date: 2024-10-30
       path: external/gaussian-splatting
-      install_notes: "使用自带 setup.py 安装，编译 CUDA 扩展"
-
-    - name: seasplat
-      repo: https://github.com/dxyang/seasplat
-      commit: ""
-      path: external/seasplat
-      install_notes: "依赖 gaussian-splatting，按其 README 安装"
-
+      extensions: [diff_gaussian_rasterization, simple_knn, fused_ssim]
     - name: 2d-gaussian-splatting
       repo: https://github.com/hbb1/2d-gaussian-splatting
-      commit: ""
+      commit: f3e3b9fa67bbd1c75e05167ff37391d8dab2a678
+      commit_date: 2026-08-25
       path: external/2d-gaussian-splatting
-      install_notes: "自带 environment.yml，使用 conda 环境安装"
-
+      extensions: [diff_surfel_rasterization, simple_knn]
     - name: PGSR
       repo: https://github.com/zju3dv/PGSR
-      commit: ""
+      commit: de24f1a38b350387e8d8fe381b2cd70c1ae946e7
+      commit_date: 2024-12-25
       path: external/PGSR
-      install_notes: "按其 README 安装依赖"
+      extensions: [diff_plane_rasterization, simple_knn, pytorch3d]
+
+uwgs-ss:
+  # SeaSplat 的 diff_gaussian_rasterization 是 dxyang 的分叉，与原版 3DGS 同名，不能和 uwgs-gs 共存，故单独建环境
+  python: "3.10"
+  torch: "2.1.0+cu121"
+  nvcc: "12.2（系统 /usr/local/cuda-12.2）"
+  packages:
+    - name: seasplat
+      repo: https://github.com/dxyang/seasplat
+      commit: ddc6259db238a5cc72fcc9e0e99a6589fd20d48f
+      commit_date: 2024-11-27
+      path: external/seasplat
+      extensions: [diff_gaussian_rasterization (dxyang fork), simple_knn]
 
 uwgs-ws:
   python: "3.8"
-  torch: "2.4.1+cpu"
-  cuda: "None (CPU only)"
+  torch: "2.1.2+cu118"
+  nvcc: "11.8（系统 /usr/local/cuda-11.8）"
   packages:
     - name: water-splatting
       repo: https://github.com/water-splatting/water-splatting
-      commit: ""
+      commit: 0c2d94383438f8e948892e7aaeeed16577b3c2b6
+      commit_date: 2025-03-23
       path: external/water-splatting
-      install_notes: "作者要求 Python 3.8, torch 2.1.2 + cu118，当前使用 CPU 版本"
+      extensions: [tinycudann, nerfstudio==1.1.4, water_splatting]
 
 uwgs-ff:
   python: "3.10"
   torch: "2.5.1+cu121"
-  cuda: "12.1"
   packages:
     - name: Wat3R
       repo: https://github.com/LSXI7/Wat3R
-      commit: ""
+      commit: 7ef5183df3e2b4e564ee79d87f6c21aee4e3f84c
+      commit_date: 2026-12-14
       path: external/Wat3R
-      install_notes: "自带 environment.yaml，按其说明安装"
-
+      weights: $UWGS_DATA/weights/Wat3R  # https://huggingface.co/lsxi77777/Wat3R
     - name: Depth-Anything-3
       repo: https://github.com/ByteDance-Seed/Depth-Anything-3
-      commit: ""
+      commit: 3d835ec1a5802d64a8b8b15f817a1ab54809bfe4
+      commit_date: 2026-07-27
       path: external/Depth-Anything-3
-      install_notes: "需要 torch >= 2，xformers；GIANT-1.1 权重需手动下载"
-
+      weights: $UWGS_DATA/weights/DA3-GIANT-1.1  # https://huggingface.co/depth-anything/DA3-GIANT-1.1，CC BY-NC 4.0
     - name: vggt
       repo: https://github.com/facebookresearch/vggt
-      commit: ""
+      commit: a288dd0f14786c93483e45524328726ab7b1b4ce
+      commit_date: 2026-05-18
       path: external/vggt
-      install_notes: "按其 README 安装"
+      weights: $UWGS_DATA/weights/VGGT-1B  # https://huggingface.co/facebook/VGGT-1B
+
+# 后续本文方法使用，暂未安装
+later:
+  - name: gsplat
+    repo: https://github.com/nerfstudio-project/gsplat
