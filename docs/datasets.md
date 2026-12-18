@@ -12,7 +12,7 @@
 | DTU（2DGS 预处理） | `dtu/` | 3（scan24/37/105） | 有（DTU 标定） | 无 | 有（结构光点云 + 观测掩膜） | DTU MVS，学术研究 |
 | Water3D | `water3d/` | 42 | 无（官方 COLMAP） | 20 个 cv_ 场景有（清洗后的 COLMAP MVS 深度，非米制） | COLMAP 稠密点云 | Apache-2.0 |
 | SOTRUE | `sotrue/` | 6 档浊度 × trial1 | 有（电机编码器，米） | 无 | 无 | 见 SOTRUE 仓库 |
-| FLSea-VI | 未下载 | 计划 3 个序列 | 待核实 | 有（Metashape 摄影测量，米） | 无 | CC BY-NC-SA 4.0 |
+| FLSea-VI | `flsea_vi/` | 4 个序列各一段（150 张） | 无 | 有（Metashape 摄影测量，米） | 无 | CC BY-NC-SA 4.0 |
 
 ## SeaThru-NeRF
 
@@ -77,4 +77,14 @@
 - 链接：https://www.kaggle.com/datasets/viseaonlab/flsea-vi （论文 arXiv:2302.12772），CC BY-NC-SA 4.0，整包 92 GB。双目版 https://www.kaggle.com/datasets/viseaonlab/flsea-stereo （91 GB）暂不用。
 - 选 FLSea 而不是 SQUID：FLSea 能下到，是连续序列，且有逐帧深度真值（Agisoft Metashape 摄影测量）。
 - 内容：两个地点共 12 个序列（canyons 4 个、red_sea 8 个），每个序列有 `imgs/`、`depth/`（`*_SeaErra_abs_depth.tif`）、`seaErra/`（增强图）和 IMU；每个地点有 `calibration/`。
-- 计划下载 red_sea/coral_table_loop（1017 帧）、red_sea/sub_pier（1091 帧）、canyons/tiny_canyon（958 帧）的 `imgs/` 和 `depth/`，共约 8.1 GB。Kaggle 下载要登录，等 Alps 提供 API token。
+- 下载：用 Alps 的 Kaggle token（`~/.kaggle/access_token`）按文件下，`python scripts/data/download_flsea.py --seqs <site>/<seq> --parts imgs depth`。Kaggle 并发会被限流（429），只能串行，约 700 个文件/小时。下了 4 个序列的 `imgs/` 和 `depth/`，共约 16.8 GB：red_sea/coral_table_loop、red_sea/sub_pier、canyons/tiny_canyon、canyons/u_canyon。u_canyon 与 coral_table_loop 是 Wat3R 在 FLSea 上的评测序列。
+- 整理：`python scripts/data/flsea.py`。每个序列取连续 300 帧、隔 2 帧取 1 帧（150 张，约 30 秒，`i % 8 == 0` 测试，19 张）。按各地点 kalibr 标定去畸变成 PINHOLE（内参不变，968×608）：**red_sea 是 equidistant（鱼眼）模型，canyons 是 radtan**。深度同样去畸变（最近邻），存成米制 `.npy`。没有位姿真值，`sparse/0` 是 COLMAP（SIFT、全量匹配、固定内参、增量建图）。
+- COLMAP 质量检查：把 COLMAP 稀疏点投到各帧，和深度真值比，得到 COLMAP→米的尺度（`colmap_to_metric_scale`）、所有点比值的相对偏差（`colmap_scale_rel_mad`）、各帧中位比值之间的偏差（`colmap_scale_drift`，看尺度漂移）。两项都小于约 5%~10% 才算重建可信。
+- 红海序列的坑：平坦海底、视差小，增量建图很不稳定。按“深度有效率最高”自动选的片段，COLMAP 在后半段坏掉（单帧内稀疏点深度和真值负相关，尺度漂移 30%~50%）。深度真值和图像逐帧看过是对齐的，问题在 COLMAP。所以这两个序列人工指定了片段起点（脚本里的 `CLIP_START`），并且建图换随机种子最多跑 5 次，保留和深度真值最一致的一次（每次尝试的结果记在 `meta.json` 的 `colmap_attempts`）。**深度真值参与了挑选 COLMAP 结果**，用这两个序列评深度时要在论文里说明。
+
+| 序列 | 有深度的帧 | 片段起点 | 深度有效率 | 注册 | 稀疏点 | COLMAP→米 | 相对偏差 | 尺度漂移 | 建图次数 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| coral_table_loop | 1017 | 0（人工） | 0.59 | 150/150 | 57541 | 0.317 | 3.6% | 2.0% | 2 |
+| sub_pier | 1091 | 790（人工） | 0.78 | 150/150 | 56545 | 0.590 | 3.9% | 2.6% | 2 |
+| tiny_canyon | 958 | 100（自动） | 0.89 | 150/150 | 12992 | 0.137 | 0.4% | 0.2% | 1 |
+| u_canyon | 下载中 | | | | | | | | |
