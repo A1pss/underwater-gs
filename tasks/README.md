@@ -7,7 +7,7 @@
 | 编号 | 任务 | 依赖 | 状态 | 报告 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | [T001](T001-env.md) | 搭建服务器环境 | 无 | 完成 | [报告](../reports/T001.md) | SeaSplat 单独建了 uwgs-ss 环境 |
-| [T002](T002-datasets.md) | 下载并整理数据集 | T001 | 进行中 | [报告](../reports/T002.md) | FLSea 待下载（需 Kaggle token），其余已整理 |
+| [T002](T002-datasets.md) | 下载并整理数据集 | T001 | 待核对 | [报告](../reports/T002.md) | 5 个数据集已整理；FLSea 4 个序列各 150 张 |
 | [T003](T003-render-baselines.md) | 复现介质感知渲染基线（3DGS、WaterSplatting、SeaSplat） | T001、T002 | 待开始 | | |
 | [T004](T004-feedforward.md) | 跑通前馈几何模型推理（Wat3R、Depth Anything 3、VGGT） | T001、T002 | 待开始 | | |
 | [T005](T005-surface-baselines.md) | 复现面片高斯基线（2DGS、PGSR） | T001、T002 | 待开始 | | |
