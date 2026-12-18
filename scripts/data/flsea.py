@@ -25,7 +25,7 @@ import pycolmap
 DATA = Path(os.environ.get("UWGS_DATA", "/shares2/mingde/ip/data"))
 RAW = DATA / "raw/flsea_vi"
 OUT = DATA / "processed/flsea_vi"
-SEQS = ["red_sea/coral_table_loop", "red_sea/sub_pier", "canyons/tiny_canyon"]
+SEQS = ["red_sea/coral_table_loop", "red_sea/sub_pier", "canyons/tiny_canyon", "canyons/u_canyon"]
 
 
 def load_calib(site):
