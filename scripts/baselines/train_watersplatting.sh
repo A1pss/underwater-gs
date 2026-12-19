@@ -25,4 +25,4 @@ CMD="python -m eval.efficiency track --out $M --module nerfstudio.scripts.train 
  --vis tensorboard --machine.seed $SEED --output-dir $M/ns --experiment-name $SCENE --timestamp seed$SEED \
  colmap --downscale-factor 1 --colmap-path sparse/0 --images-path images --data $D"
 echo "CUDA_VISIBLE_DEVICES=$GPU PYTHONPATH=$ROOT $CMD  # cwd=external/water-splatting commit $(git rev-parse --short HEAD)" > $M/cmd.txt
-CUDA_VISIBLE_DEVICES=$GPU PYTHONPATH=$ROOT $CMD > $M/train.log 2>&1
+OMP_NUM_THREADS=8 CUDA_VISIBLE_DEVICES=$GPU PYTHONPATH=$ROOT $CMD > $M/train.log 2>&1

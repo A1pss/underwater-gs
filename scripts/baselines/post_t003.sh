@@ -11,13 +11,13 @@ M=$UWGS_OUT/T003/seathru_nerf/$SCENE/$METHOD
 export CUDA_VISIBLE_DEVICES=$GPU PYTHONPATH=$ROOT
 source "$(conda info --base)/etc/profile.d/conda.sh"
 case $METHOD in
-  3dgs)
+  3dgs*)
     conda activate uwgs-gs; cd $ROOT/external/gaussian-splatting
     python $ROOT/scripts/eval/render_3dgs.py -m $M
     python $ROOT/scripts/baselines/export_depth_3dgs.py -m $M
     python render.py -m $M --skip_train > $M/official_render.log 2>&1
     python metrics.py -m $M > $M/official_metrics.log 2>&1 ;;
-  seasplat)
+  seasplat*)
     conda activate uwgs-ss; cd $ROOT/external/seasplat
     python $ROOT/scripts/baselines/export_seasplat.py -m $M ;;   # 自带评测已在 train.py 末尾写入 eval_metrics.json
   water_splatting*)
