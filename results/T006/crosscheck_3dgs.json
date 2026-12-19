@@ -1,0 +1,68 @@
+{
+  "T006/seathru_nerf/Curasao/3dgs_check": {
+    "num_views": 3,
+    "resolution": [
+      897,
+      594
+    ],
+    "psnr_ours": 28.00997446748683,
+    "psnr_3dgs": 28.009974161783855,
+    "ssim_ours": 0.8728215495745341,
+    "ssim_3dgs": 0.8728218078613281,
+    "lpips_vgg_ours": 0.24361967047055563,
+    "lpips_vgg_3dgs_raw": 0.177871343990167,
+    "lpips_vgg_3dgs_pm1": 0.24361967543760935,
+    "lpips_alex_ours": 0.18722914904356003,
+    "lpips_alex_3dgs_pm1": 0.18722914656003317,
+    "max_abs_diff_per_view": {
+      "psnr": 9.113876586752667e-07,
+      "ssim": 2.980232238769531e-07,
+      "lpips_vgg_vs_pm1": 1.4901161193847656e-08,
+      "lpips_alex_vs_pm1": 7.450580596923828e-09
+    }
+  },
+  "T006/seathru_nerf/IUI3-RedSea/3dgs_check": {
+    "num_views": 4,
+    "resolution": [
+      692,
+      458
+    ],
+    "psnr_ours": 22.49117152083497,
+    "psnr_3dgs": 22.491171836853027,
+    "ssim_ours": 0.8613740503787994,
+    "ssim_3dgs": 0.861375242471695,
+    "lpips_vgg_ours": 0.29194365441799164,
+    "lpips_vgg_3dgs_raw": 0.22159229591488838,
+    "lpips_vgg_3dgs_pm1": 0.29194366186857224,
+    "lpips_alex_ours": 0.19030552729964256,
+    "lpips_alex_3dgs_pm1": 0.19030553102493286,
+    "max_abs_diff_per_view": {
+      "psnr": 7.4984716036397e-07,
+      "ssim": 1.7285346984863281e-06,
+      "lpips_vgg_vs_pm1": 2.9802322387695312e-08,
+      "lpips_alex_vs_pm1": 2.9802322387695312e-08
+    }
+  },
+  "T006/flsea_vi/u_canyon/3dgs_check": {
+    "num_views": 19,
+    "resolution": [
+      968,
+      608
+    ],
+    "psnr_ours": 33.89315165367548,
+    "psnr_3dgs": 33.893152136551706,
+    "ssim_ours": 0.9274121115082189,
+    "ssim_3dgs": 0.9274133443832397,
+    "lpips_vgg_ours": 0.427080866537596,
+    "lpips_vgg_3dgs_raw": 0.36146044103722824,
+    "lpips_vgg_3dgs_pm1": 0.4270808602634229,
+    "lpips_alex_ours": 0.2701355485539687,
+    "lpips_alex_3dgs_pm1": 0.27013554698542547,
+    "max_abs_diff_per_view": {
+      "psnr": 2.7050615329926586e-06,
+      "ssim": 2.4437904357910156e-06,
+      "lpips_vgg_vs_pm1": 2.9802322387695312e-08,
+      "lpips_alex_vs_pm1": 2.9802322387695312e-08
+    }
+  }
+}

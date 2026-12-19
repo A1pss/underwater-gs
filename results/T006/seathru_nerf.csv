@@ -1,0 +1,3 @@
+task,dataset,scene,method,seed,psnr,ssim,lpips_vgg,lpips_alex,train_min,fps,peak_mem_gb,num_gaussians,num_test_views,eval_resolution,notes
+T006,seathru_nerf,Curasao,3dgs_check,0,28.01,0.872822,0.24362,0.187229,,324.409,,506914,3,897x594,T006 自检：3DGS 7000 步、-r 2
+T006,seathru_nerf,IUI3-RedSea,3dgs_check,0,22.4912,0.861374,0.291944,0.190306,1.38476,330.282,1.03092,524642,4,692x458,T006 自检：3DGS 7000 步、-r 2

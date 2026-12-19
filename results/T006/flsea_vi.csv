@@ -1,0 +1,2 @@
+task,dataset,scene,method,seed,psnr,ssim,lpips_vgg,lpips_alex,train_min,fps,peak_mem_gb,num_gaussians,num_test_views,eval_resolution,notes
+T006,flsea_vi,u_canyon,3dgs_check,0,33.8932,0.927412,0.427081,0.270136,1.48148,456.344,1.55987,82655,19,968x608,T006 自检：3DGS 7000 步、-r 1

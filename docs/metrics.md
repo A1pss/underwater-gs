@@ -14,6 +14,11 @@
 | SSIM | `ssim` | 11×11 高斯窗、σ=1.5，与 3DGS 官方实现一致 |
 | LPIPS | `lpips` | 主表用 VGG 骨干（`lpips_vgg`）；同时输出 AlexNet 骨干（`lpips_alex`）以便与报告 Alex 的论文对照 |
 
+实现细节（T006 核对后补充）：
+- PSNR 两图完全相同时截断为 100 dB。
+- SSIM 卷积用零填充，与 3DGS 官方一致（边界处略低于 scikit-image 的实现）。
+- LPIPS 用官方 `lpips` 包 v0.1，输入从 [0, 1] 线性映射到 [-1, 1]。3DGS 与 SeaSplat 自带的 `metrics.py` 直接输入 [0, 1]，其 VGG LPIPS 比正确值系统性偏低（T006 实测约 0.07），引用这些论文的 LPIPS 时注明不可直接比较。WaterSplatting（torchmetrics，normalize=True，AlexNet）与本定义的 `lpips_alex` 一致。
+
 数据划分：沿用 SeaThru-NeRF 与 WaterSplatting 的做法，按文件名排序后每 8 张取 1 张作测试，其余训练。其他数据集若官方有划分，用官方划分。
 
 分辨率：与对比的基线论文一致（SeaThru-NeRF 场景按 WaterSplatting 的设置）。在报告里写明下采样倍数。
@@ -91,3 +96,4 @@
 | 日期 | 改动 | 原因 |
 | --- | --- | --- |
 | 2026-12-15 | 初版 | 第一批任务 |
+| 2026-12-19 | 第 1 节补充 PSNR 上限、SSIM 填充方式、LPIPS 输入归一化 | T006 发现 3DGS 官方 LPIPS 输入未归一化 |
