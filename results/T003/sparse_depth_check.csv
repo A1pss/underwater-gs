@@ -1,0 +1,13 @@
+scene,method,num_points,median_ratio,within_10pct
+Curasao,3dgs,25661,0.804,0.1908
+Curasao,water_splatting,25661,1.0023,0.9867
+Curasao,seasplat,25661,0.9933,0.9806
+IUI3-RedSea,3dgs,23246,0.8571,0.3499
+IUI3-RedSea,water_splatting,23246,1.0034,0.9314
+IUI3-RedSea,seasplat,23246,0.9763,0.9223
+JapaneseGradens-RedSea,3dgs,18698,0.7509,0.2368
+JapaneseGradens-RedSea,water_splatting,18698,1.0034,0.9292
+JapaneseGradens-RedSea,seasplat,18698,0.9963,0.8875
+Panama,3dgs,17180,0.9893,0.8947
+Panama,water_splatting,17180,1.006,0.9316
+Panama,seasplat,17180,0.995,0.9903
