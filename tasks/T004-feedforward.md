@@ -1,6 +1,6 @@
 # T004 跑通前馈几何模型推理（Wat3R、Depth Anything 3、VGGT）
 
-- 依赖：T001（`uwgs-ff` 环境与权重）、T002（SeaThru-NeRF；Water3D、SOTRUE 到位后补跑）
+- 依赖：T001（`uwgs-ff` 环境与权重）、T002（SeaThru-NeRF、Water3D、SOTRUE、FLSea-VI 均已整理）
 - 对应工作计划：第 7 步
 - 产出：`scripts/feedforward/` 下的统一推理脚本、`results/T004/*.csv`、`reports/T004.md`
 
@@ -32,7 +32,8 @@
 2. 显存处理：24 GB 放不下全部帧时，按模型官方建议分块推理，再对齐拼接（写明分块大小与对齐方法）；或者先均匀抽帧。两种做法都在报告里说明。
 3. 在 SeaThru-NeRF 四个场景上跑三个模型。以数据集自带的 COLMAP 位姿为参考，用 T006 的位姿指标（Sim(3) 对齐后的 ATE、RRE、RTE、AUC@30）评估。
 4. 做一个“前馈初始化 + 3DGS”的冒烟测试：取一个场景，用 Wat3R 输出的 `colmap/sparse/0` 替换原 COLMAP 结果，训练原版 3DGS，确认流程能跑通并记录 PSNR。这只是验证接口，不是正式实验。
-5. Water3D、SOTRUE 到位后，在其上补跑三个模型；有深度真值的，用深度指标评估。
+5. 在 Water3D、SOTRUE、FLSea-VI 的 processed 场景上补跑三个模型；有深度真值的（Water3D 的 20 个 `cv_*`、FLSea 4 段）用深度指标评估，有位姿真值的（SOTRUE）用位姿指标评估。SOTRUE 六档都要跑，重点看 turbid2~5（COLMAP 在这几档全部失败），这是方向 A 的核心证据。
+6. 复现核对：用 Wat3R 官方 `evaluation/evaluate_depth.py --mode mono --dataset flsea_vi` 在 FLSea 的 u_canyon、coral_table_loop **整条序列**上跑单目深度评测（官方代码就是这两条序列、全部帧、用原始未去畸变图像）。数据已在 `$UWGS_DATA/raw/flsea_vi/`，按官方 README 软链接到 `evaluation/datasets/FLSea_VI` 即可，不用另下。结果与 Wat3R 论文表格并列，写出差值。这一步用来确认我们的 Wat3R 推理流程没出错；不用 Water3D 做复现核对，因为它的 `video_*` 场景缺原始深度（T002 决定不下）。
 
 ## 验收标准
 
@@ -45,3 +46,4 @@
 - 前馈模型输出的位姿通常没有绝对尺度，坐标系约定也可能是 camera-to-world 或 OpenGL 方向。转换时务必核对，并在报告中写清楚各模型的原始约定和转换方法。
 - 推理分辨率与原图不同时，内参要按比例缩放。
 - 只做推理，不训练、不微调模型。
+- **Wat3R 的训练数据里有 FLSea-VI**：`training/config/wat3r_training.yaml` 的 `RealVideoDataset` 读取 `flsea_vi` 目录下全部序列的图像（自监督视频训练，不用深度），可能包括 u_canyon、coral_table_loop。所以 Wat3R 在 FLSea 上的结果可能偏乐观，报告和论文里要注明；比较三个模型时以 SeaThru-NeRF、SOTRUE 为主。
