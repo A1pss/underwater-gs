@@ -79,6 +79,8 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--lr-final", type=float, default=1e-5)
     ap.add_argument("--fps-repeats", type=int, default=3)
+    ap.add_argument("--train-views", action="store_true",
+                    help="T008 选超参用：只渲染训练视角（用优化后的训练位姿），写 train_views/{depth/*.npy, psnr.json}，不碰测试视角")
     a = ap.parse_args()
     out = Path(a.out)
     torch.manual_seed(0)
@@ -101,6 +103,26 @@ def main():
     else:
         opt = init
     write_poses(out / "poses_train_opt.txt", tnames, opt)
+
+    if a.train_views:
+        tv = out / "train_views"
+        (tv / "depth").mkdir(parents=True, exist_ok=True)
+        tscale = float(tds._dataparser_outputs.dataparser_scale)
+        tcams = tds.cameras.to(dev)
+        has_opt = hasattr(model, "camera_optimizer") and model.config.camera_optimizer.mode != "off"
+        psnrs = {}
+        with torch.no_grad():
+            adjs = model.camera_optimizer(torch.arange(len(tnames))).to(dev) if has_opt else None
+            for i, n in enumerate(tnames):
+                cam = tcams[i : i + 1]
+                o = model.get_outputs_with_adj(cam, adjs[i]) if has_opt else model.get_outputs(cam)
+                gt = tds[i]["image"][..., :3].to(dev).float()
+                mse = float(((o["rgb"].clamp(0, 1) - gt) ** 2).mean())
+                psnrs[n] = -10 * np.log10(max(mse, 1e-12))
+                np.save(tv / "depth" / f"{Path(n).stem}.npy", (o["depth"][..., 0] / tscale).cpu().numpy().astype(np.float32))
+        (tv / "psnr.json").write_text(json.dumps({"mean": float(np.mean(list(psnrs.values()))), "views": psnrs}, indent=1))
+        print("train views psnr", np.mean(list(psnrs.values())))
+        return
 
     ds = pipeline.datamanager.eval_dataset
     scale = float(ds._dataparser_outputs.dataparser_scale)

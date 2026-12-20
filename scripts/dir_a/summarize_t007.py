@@ -43,8 +43,8 @@ def main():
                 continue
             ref = ref_poses(ds, scd.name)
             for rd in sorted(scd.iterdir()):
-                if not (rd / "ttpo" / "metrics.json").exists():
-                    continue
+                if not (rd / "ttpo" / "metrics.json").exists() or rd.name.startswith("a2"):
+                    continue  # a2*：T008 的运行，由 summarize_t008.py 汇总
                 m = re.match(r"(.+?)(?:_seed(\d+))?$", rd.name)
                 method, seed = m.group(1), int(m.group(2) or 0)
                 r = {"dataset": ds, "scene": scd.name, "method": method, "seed": seed}

@@ -11,12 +11,17 @@ from nerfstudio.engine.schedulers import ExponentialDecaySchedulerConfig
 from nerfstudio.plugins.types import MethodSpecification
 from water_splatting.water_splatting_config import NUM_STEPS, water_splatting_method
 
+from nerfstudio.data.datamanagers.full_images_datamanager import FullImageDatamanager
+
 from uwgs_ns.model import UWGSAModelConfig
+from uwgs_ns.prior_data import PriorDepthDataset
 
 
 
-def make_config(name, cam_lr, cam_lr_final):
+def make_config(name, cam_lr, cam_lr_final, prior=False):
     cfg = copy.deepcopy(water_splatting_method.config)
+    if prior:  # T008：数据集额外读前馈深度与置信度（<view>/prior/）
+        cfg.pipeline.datamanager._target = FullImageDatamanager[PriorDepthDataset]
     cfg.method_name = name
     old = cfg.pipeline.model
     cfg.pipeline.model = UWGSAModelConfig(**{k: getattr(old, k) for k in old.__dataclass_fields__ if k != "_target"})
@@ -33,3 +38,6 @@ uwgs_a_method = MethodSpecification(config=make_config("uwgs-a", 1e-4, 5e-7),
 # 位姿学习率 1e-3（WaterSplatting 原配置里未被使用的 camera_opt 组的取值），用于学习率选择
 uwgs_a_lr3_method = MethodSpecification(config=make_config("uwgs-a-lr3", 1e-3, 5e-6),
                                         description="uwgs-a，位姿学习率 1e-3")
+# T008：读前馈深度先验的版本；介质初始化与深度权重用 --pipeline.model.medium-init / --pipeline.model.depth-weight 打开
+uwgs_a2_method = MethodSpecification(config=make_config("uwgs-a2", 1e-4, 5e-7, prior=True),
+                                     description="uwgs-a + 介质闭式初始化 / 前馈深度先验（T008）")

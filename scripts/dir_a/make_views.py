@@ -87,6 +87,15 @@ def main():
                     print(f"注意：{sc} COLMAP 测试帧 {len(te)}/{len(test)}，训练帧 {len(tr)}/{len(train)}")
             else:
                 made.append(make("sotrue", sc, k, s, train, test, small))
+    # FLSea-VI（T008）：原分辨率，划分用 split.json（i % 8 == 0 测试）；只建 da3 视图
+    for sc in ["coral_table_loop", "sub_pier", "tiny_canyon", "u_canyon"]:
+        sp = json.loads((DATA / "flsea_vi" / sc / "split.json").read_text())
+        made.append(make("flsea_vi", sc, "da3", T004 / "flsea_vi" / sc / "da3" / "colmap" / "sparse" / "0",
+                         sp["train"], sp["test"]))
+    # T008：da3 视图加 prior -> T004 的 DA3 输出目录（depth/、conf/）
+    for d in made:
+        if d.name == "da3":
+            link(T004 / d.parent.parent.name / d.parent.name / "da3", d / "prior")
     # SOTRUE 评测视图（与初始化无关，测试集取全部隔帧子集的 i%8==0）：$UWGS_OUT/T007/data/sotrue/<scene>/gt 即可
     print(len(made), "个视图 ->", V)
 
