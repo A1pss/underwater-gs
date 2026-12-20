@@ -1,0 +1,8 @@
+scene,frames,matcher,threads,extract_s,match_s,mapping_s,total_min,registered,reg_rate
+seathru_nerf/Curasao,21,exhaustive,16,13.0,3.1,38.6,0.912,21,1.0
+seathru_nerf/IUI3-RedSea,29,exhaustive,16,7.5,3.4,47.1,0.966,29,1.0
+seathru_nerf/JapaneseGradens-RedSea,20,exhaustive,16,7.2,2.5,22.0,0.529,20,1.0
+seathru_nerf/Panama,18,exhaustive,16,11.2,1.8,14.5,0.459,18,1.0
+sotrue/turbid0_trial1,129,sequential,16,23.8,40.7,99.7,2.735,129,1.0
+sotrue/turbid1_trial1,129,sequential,16,19.2,5.9,22.8,0.799,129,1.0
+sotrue/turbid2_trial1,129,sequential,16,14.5,0.1,0.0,0.243,0,0.0

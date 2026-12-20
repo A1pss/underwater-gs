@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uwgs_ns"
+version = "0.1.0"
+description = "本文方法（方向 A）的 nerfstudio 插件，基于 WaterSplatting"
+requires-python = ">=3.8"
+
+[tool.setuptools.packages.find]
+include = ["uwgs_ns*"]
+
+[project.entry-points."nerfstudio.method_configs"]
+uwgs-a = "uwgs_ns.config:uwgs_a_method"
+uwgs-a-lr3 = "uwgs_ns.config:uwgs_a_lr3_method"
