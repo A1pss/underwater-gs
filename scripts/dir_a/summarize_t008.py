@@ -30,6 +30,17 @@ CONV_STEPS = (3000, 7000, 14000)
 
 
 def tb_scalars(run: Path):
+    """读训练日志（很慢，约 58 MB/个），结果缓存在 <run>/tb_summary.json。"""
+    cache = run / "tb_summary.json"
+    if cache.exists():
+        return json.loads(cache.read_text())
+    out = _tb_scalars(run)
+    if out and (run / "ttpo" / "metrics.json").exists():  # 训练已结束才缓存
+        cache.write_text(json.dumps(out))
+    return out
+
+
+def _tb_scalars(run: Path):
     try:
         from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
     except ImportError:
@@ -61,8 +72,24 @@ def tb_scalars(run: Path):
     return out
 
 
+def _prefetch(runs):
+    from multiprocessing import Pool
+    todo = [r for r in runs if not (r / "tb_summary.json").exists() and (r / "ttpo" / "metrics.json").exists()]
+    if todo:
+        with Pool(min(16, len(todo))) as p:
+            p.map(tb_scalars, todo)
+
+
 def collect():
     rows = []
+    runs = []
+    for ds, scenes in SCENES.items():
+        for sc in scenes:
+            d = OUT / ds / sc
+            if d.exists():
+                runs += [rd for rd in d.iterdir()
+                         if (m := re.match(r"^([a-z0-9]+)_da3(?:_seed(\d+))?$", rd.name)) and m.group(1) in GROUPS]
+    _prefetch(runs)
     for ds, scenes in SCENES.items():
         for sc in scenes:
             d = OUT / ds / sc

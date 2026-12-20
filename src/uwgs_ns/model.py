@@ -72,16 +72,19 @@ class UWGSAModel(PoseAdjMixin, WaterSplattingModel):
             # 拟合在 sparse/0 坐标下进行；nerfstudio 坐标的距离是其 s 倍，系数要除以 s
             bs = [inv_sp(v / s) - bias for v in mi["sigma_bs"]]
             attn = [inv_sp(v / s) - bias for v in mi["sigma_bs"]] if self.config.medium_init_attn == "bs" else None
-            self._medium_target = (torch.tensor(rgb + bs + (attn or [0.0] * 3)), attn is not None)
+            # 拟合未收敛（σ 落在网格端点）的通道不初始化，保持 MLP 原样（FLSea tiny_canyon 的教训：
+            # σ 顶到上界时 σ_attn = σ_bs 过大，场景一开始就被“水”完全遮住，训练塌掉）
+            conv = [bool(x) for x in mi.get("converged", [True] * 3)]
+            mask = torch.tensor(conv * 3 if attn is not None else conv * 2 + [False] * 3)
+            self._medium_target = (torch.tensor(rgb + bs + (attn or [0.0] * 3)), mask)
         self.medium_mlp.register_forward_hook(self._medium_hook)
 
     def _medium_hook(self, module, inputs, out):
         out = out.float()
         if self._medium_target is not None and not bool(self.medium_offset_done):
-            tgt, with_attn = self._medium_target
+            tgt, mask = self._medium_target
             off = tgt.to(out.device) - out.detach().mean(0)
-            if not with_attn:
-                off[6:] = 0
+            off[~mask.to(out.device)] = 0
             self.medium_offset.copy_(off)
             self.medium_offset_done.fill_(True)
         return out + self.medium_offset.to(out.device)
