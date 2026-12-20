@@ -1,0 +1,3 @@
+model,ours_absrel,paper_absrel,diff_absrel,ours_delta1,paper_delta1,diff_delta1,rmse,num_images
+Wat3R,0.0611,0.061,0.0001,0.9706,0.971,-0.0004,0.3876,3912
+VGGT-1B,0.1066,0.107,-0.0004,0.8879,0.888,-0.0001,0.526,3912
