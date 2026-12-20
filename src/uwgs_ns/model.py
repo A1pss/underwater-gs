@@ -1,13 +1,13 @@
 """uwgs-a 模型：在 WaterSplatting 上加相机位姿联合优化（T007）。
 
-做法同 nerfstudio splatfacto：训练时用 CameraOptimizer 修正训练视角的 c2w，再交给 WaterSplatting 的 get_outputs
-（viewmat 与介质视线方向都由修正后的 c2w 计算）。WaterSplatting 的 project_gaussians 反向提供 viewmat 梯度
-（平移精确，旋转为忽略协方差项的近似），因此不需要改 CUDA 代码。
+位姿参数化同 nerfstudio splatfacto（CameraOptimizer，SO3xR3）。修正量不加在相机上，而是等价地变换高斯
+（见 pose_adj.py），梯度不依赖 project_gaussians 对 viewmat 的近似。最初版本直接修改 c2w，
+实测两种做法的位姿梯度几乎相同（SOTRUE 上差 < 4%），前后结果可比。
 """
 
 from __future__ import annotations
 
-import copy
+import torch
 from dataclasses import dataclass, field
 from typing import Dict, List, Type
 
@@ -15,6 +15,8 @@ from nerfstudio.cameras.camera_optimizers import CameraOptimizer, CameraOptimize
 from nerfstudio.cameras.cameras import Cameras
 from torch.nn import Parameter
 from water_splatting.water_splatting import WaterSplattingModel, WaterSplattingModelConfig
+
+from uwgs_ns.pose_adj import PoseAdjMixin
 
 
 @dataclass
@@ -24,7 +26,7 @@ class UWGSAModelConfig(WaterSplattingModelConfig):
     """训练视角位姿优化；mode='off' 时与 WaterSplatting 完全相同。"""
 
 
-class UWGSAModel(WaterSplattingModel):
+class UWGSAModel(PoseAdjMixin, WaterSplattingModel):
     config: UWGSAModelConfig
 
     def populate_modules(self):
@@ -34,11 +36,11 @@ class UWGSAModel(WaterSplattingModel):
         )
 
     def get_outputs(self, camera: Cameras, obb_box=None):
-        if self.training and self.config.camera_optimizer.mode != "off":
+        if (self.training and self.config.camera_optimizer.mode != "off" and self._pose_adj is None
+                and camera.metadata is not None and "cam_idx" in camera.metadata):
             assert camera.shape[0] == 1
-            opt_c2w = self.camera_optimizer.apply_to_camera(camera)
-            camera = copy.copy(camera)
-            camera.camera_to_worlds = opt_c2w
+            adj = self.camera_optimizer(torch.tensor([camera.metadata["cam_idx"]], dtype=torch.long))[0]
+            return self.get_outputs_with_adj(camera, adj.to(self.device))
         return super().get_outputs(camera, obb_box)
 
     def get_param_groups(self) -> Dict[str, List[Parameter]]:

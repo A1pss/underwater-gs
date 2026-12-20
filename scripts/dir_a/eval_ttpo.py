@@ -4,7 +4,8 @@
     direct/  直接用数据给的测试位姿渲染
     ttpo/    测试视角位姿对齐后渲染：固定场景与介质，每个测试视角单独优化 6 自由度位姿增量
              （SO3xR3 参数化，与 nerfstudio CameraOptimizer 相同；Adam，lr 1e-3 指数衰减到 1e-5，500 步，
-             损失 0.8·L1 + 0.2·(1−SSIM)），再渲染。所有方法用同一套设置。
+             损失 0.8·L1 + 0.2·(1−SSIM)；取过程中损失最小的位姿，含第 0 步的原位姿），再渲染。
+             修正通过变换高斯实现以得到精确梯度（src/uwgs_ns/pose_adj.py）。所有方法用同一套设置。
 每个子目录下：renders/<name>.png（带水渲染，clamp 到 [0,1]）、restored/<name>.png、depth/<name>.npy（期望深度，
 已除以 dataparser 尺度）。ttpo/ 另有 test_pose_delta.json（每个视角的旋转、平移修正量）。
 模型目录下另写：
@@ -16,7 +17,6 @@
     python /shares2/mingde/ip/scripts/dir_a/eval_ttpo.py --config <.../config.yml> --out <方法输出目录>
 """
 
-import copy
 import json
 import shutil
 import sys
@@ -35,6 +35,9 @@ from scipy.spatial.transform import Rotation  # noqa: E402
 from torchmetrics.image import StructuralSimilarityIndexMeasure  # noqa: E402
 
 from eval.efficiency import measure_fps, save_efficiency  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "src"))
+from uwgs_ns.pose_adj import attach_mixin  # noqa: E402
 
 FLIP = np.diag([1.0, -1.0, -1.0])  # OpenGL(nerfstudio) <-> OpenCV 相机轴
 
@@ -56,14 +59,10 @@ def write_poses(path, names, c2ws):
             f.write(f"{n} {qw:.10f} {qx:.10f} {qy:.10f} {qz:.10f} {t[0]:.10f} {t[1]:.10f} {t[2]:.10f}\n")
 
 
-def with_pose(cam, delta):
-    """与 CameraOptimizer.apply_to_camera 相同：旋转在世界系左乘，平移直接加。"""
-    adj = exp_map_SO3xR3(delta[None])  # [1,3,4]
-    c2w = cam.camera_to_worlds
-    new = torch.cat([torch.bmm(adj[..., :3, :3], c2w[..., :3, :3]), c2w[..., :3, 3:] + adj[..., :3, 3:]], dim=-1)
-    c = copy.copy(cam)
-    c.camera_to_worlds = new
-    return c
+def render_delta(model, cam, delta):
+    """修正形式与 CameraOptimizer.apply_to_camera 相同（旋转在世界系左乘，相机中心平移）；
+    通过变换高斯实现，梯度精确（见 src/uwgs_ns/pose_adj.py）。"""
+    return model.get_outputs_with_adj(cam, exp_map_SO3xR3(delta[None])[0])
 
 
 def save_outputs(o, out, name, scale):
@@ -84,7 +83,7 @@ def main():
     out = Path(a.out)
     torch.manual_seed(0)
     cfg, pipeline, ckpt, step = eval_setup(Path(a.config), test_mode="test")
-    model = pipeline.model.eval()
+    model = attach_mixin(pipeline.model.eval())
     for p in model.parameters():
         p.requires_grad_(False)
     dev = model.device
@@ -123,10 +122,13 @@ def main():
         optim = torch.optim.Adam([delta], lr=a.lr)
         sched = torch.optim.lr_scheduler.ExponentialLR(optim, gamma)
         first = last = None
+        best, best_delta = float("inf"), torch.zeros(6, device=dev)
         for it in range(a.steps):
-            o = model.get_outputs(with_pose(cam, delta))
+            o = render_delta(model, cam, delta)
             pred = o["rgb"]
             loss = 0.8 * (pred - gt).abs().mean() + 0.2 * (1 - ssim(pred.permute(2, 0, 1)[None], gt.permute(2, 0, 1)[None]))
+            if float(loss) < best:  # 记录损失最小的位姿（第 0 步即原位姿），保证不比原位姿差
+                best, best_delta = float(loss), delta.detach().clone()
             optim.zero_grad()
             loss.backward()
             optim.step()
@@ -135,14 +137,15 @@ def main():
                 first = float(loss)
             last = float(loss)
         with torch.no_grad():
-            save_outputs(model.get_outputs(with_pose(cam, delta.detach())), out / "ttpo", name, scale)
-            adj = exp_map_SO3xR3(delta.detach()[None])[0].cpu().numpy()
+            save_outputs(render_delta(model, cam, best_delta), out / "ttpo", name, scale)
+            adj = exp_map_SO3xR3(best_delta[None])[0].cpu().numpy()
         deltas[name] = {
             "rot_deg": float(np.degrees(Rotation.from_matrix(adj[:3, :3]).magnitude())),
             "trans_ns": float(np.linalg.norm(adj[:3, 3])),
             "trans_colmap": float(np.linalg.norm(adj[:3, 3]) / scale),
             "loss_first": first,
             "loss_last": last,
+            "loss_best": best,
         }
         print(name, deltas[name], flush=True)
     (out / "ttpo" / "test_pose_delta.json").write_text(json.dumps(
