@@ -3,6 +3,7 @@
 #   ws    = 原版 water-splatting（不优化位姿）
 #   uwgsa = uwgs-a（WaterSplatting + 训练视角位姿联合优化，位姿 lr 1e-4）
 #   uwgsa3 = uwgs-a-lr3（位姿 lr 1e-3，学习率选择用）
+#   uwgsaoff = uwgs-a 关闭位姿优化（验证插件关闭时与原版一致）
 # 输出 $UWGS_OUT/T007/<dataset>/<scene>/<ws|uwgsa>_<init>[_seedN]/（ns/ 下是 nerfstudio 输出）
 # 分辨率：seathru_nerf 原分辨率（同 T003）；sotrue 2 倍下采样。初始点少于 1000 个时改用随机初始化。
 set -euo pipefail
@@ -12,7 +13,7 @@ ROOT=/shares2/mingde/ip
 D=$UWGS_OUT/T007/data/$DS/$SCENE/$INIT
 M=$UWGS_OUT/T007/$DS/$SCENE/${METHOD}_$INIT; [ "$SEED" != 0 ] && M=${M}_seed$SEED
 mkdir -p "$M"
-case $METHOD in ws) NSM=water-splatting ;; uwgsa) NSM=uwgs-a ;; uwgsa3) NSM=uwgs-a-lr3 ;; *) echo "unknown $METHOD"; exit 1 ;; esac
+case $METHOD in ws) NSM=water-splatting ;; uwgsa) NSM=uwgs-a ;; uwgsa3) NSM=uwgs-a-lr3 ;; uwgsaoff) NSM=uwgs-a ;; *) echo "unknown $METHOD"; exit 1 ;; esac
 case $DS in sotrue) DSF=2 ;; *) DSF=1 ;; esac
 source "$(conda info --base)/etc/profile.d/conda.sh"; conda activate uwgs-ws
 NPTS=$(python -c "
@@ -23,6 +24,7 @@ if (p/'points3D.bin').exists():
 else:
     print(sum(1 for l in open(p/'points3D.txt') if l.strip() and not l.startswith('#')))")
 EXTRA=""; [ "$NPTS" -lt 1000 ] && EXTRA="--pipeline.model.random-init True"
+[ "$METHOD" = uwgsaoff ] && EXTRA="$EXTRA --pipeline.model.camera-optimizer.mode off"
 cd $ROOT/external/water-splatting
 CMD="python -m eval.efficiency track --out $M --module nerfstudio.scripts.train -- $NSM \
  --vis tensorboard --machine.seed $SEED --output-dir $M/ns --experiment-name $SCENE --timestamp seed$SEED $EXTRA \

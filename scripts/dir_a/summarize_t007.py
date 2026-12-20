@@ -55,6 +55,7 @@ def main():
                     r["num_test"] = mm.get("eval_info", {}).get("render", {}).get("num_test_views")
                 eff = json.loads((rd / "efficiency.json").read_text()) if (rd / "efficiency.json").exists() else {}
                 r["train_min"] = eff.get("train_min")
+                r["peak_mem_gb"] = eff.get("peak_mem_gb")
                 r["fps"] = eff.get("fps")
                 r["num_gaussians"] = eff.get("num_gaussians")
                 for f in ("init", "opt"):
@@ -80,7 +81,7 @@ def main():
     for r in rows:
         groups[(r["dataset"], r["scene"], r["method"])].append(r)
     keys = [f"{s}_{k}" for s in ("ttpo", "direct") for k in RKEYS] + \
-           [f"pose_{f}_{k}" for f in ("init", "opt") for k in PKEYS] + ["ttpo_rot_deg", "train_min", "fps", "num_gaussians"]
+           [f"pose_{f}_{k}" for f in ("init", "opt") for k in PKEYS] + ["ttpo_rot_deg", "train_min", "peak_mem_gb", "fps", "num_gaussians"]
     for ds in ("seathru_nerf", "sotrue"):
         out = []
         for (d, sc, me), rs in sorted(groups.items()):

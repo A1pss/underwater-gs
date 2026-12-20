@@ -7,7 +7,7 @@ DS=$1; SCENE=$2; RUN=$3; GPU=$4
 ROOT=/shares2/mingde/ip
 : "${UWGS_DATA:=$ROOT/data}"; : "${UWGS_OUT:=$ROOT/outputs}"
 M=$UWGS_OUT/T007/$DS/$SCENE/$RUN
-INIT=$(echo $RUN | sed -E 's/^(ws|uwgsa3|uwgsa)_//; s/_seed[0-9]+$//')
+INIT=$(echo $RUN | sed -E 's/^(ws|uwgsa3|uwgsaoff|uwgsa)_//; s/_seed[0-9]+$//')
 SEED=$(echo $RUN | grep -oE 'seed[0-9]+$' | grep -oE '[0-9]+' || echo 0)
 GT=$UWGS_OUT/T007/data/$DS/$SCENE/$INIT
 CFG=$(ls $M/ns/$SCENE/*/seed$SEED/config.yml)
