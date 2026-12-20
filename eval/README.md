@@ -86,3 +86,22 @@ python -m eval.aggregate --task T003 [--exclude 3dgs_check]   # -> results/T003/
 python -m pytest eval/tests -q
 python scripts/eval/crosscheck_3dgs.py -m <3DGS 模型目录>... --out results/T006/crosscheck_3dgs.json
 ```
+
+## 6. 位姿指标 `pose_metrics.py`（T006 第二期，T004 中写成）
+
+```bash
+python -m eval.pose_metrics --pred <poses.txt> --ref <poses.txt 或 COLMAP sparse/0 目录> [--names a.png b.png ...]
+```
+
+- 两份位姿按文件名配对，格式 `文件名 qw qx qy qz tx ty tz`（world-to-camera）；参考可以直接给 COLMAP 的 `images.bin`/`images.txt` 所在目录。
+- 输出 `reg_rate`、`ate_rmse`（Umeyama Sim(3) 对齐相机中心）、`ate_rel`（ATE / 参考轨迹尺度）、`rre_deg`、`rte_deg`、`auc5/15/30`、`sim3_scale`。帧对误差与 AUC 的写法与 VGGT / Wat3R 官方 `evaluate_pose.py` 一致。
+- `--names` 给定时只在这些帧上评估（例如只推理了隔帧子集）。
+
+## 7. 深度指标 `depth_metrics.py`（T006 第二期，T004 中写成）
+
+```bash
+python -m eval.depth_metrics --pred <depth 目录> --gt <depth_gt 目录> [--align median|none|median_per_image]
+```
+
+- 两个目录里的 `.npy` 按文件名（去扩展名）配对；预测双线性插值到真值分辨率；只在真值 > 0 且有限处计算。
+- `median`（默认，docs/metrics.md 主口径）：每场景一个全局中值尺度；`median_per_image` 只作补充。
