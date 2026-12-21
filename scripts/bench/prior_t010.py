@@ -1,7 +1,7 @@
 """T010：为 uwgs-a2 准备 DA3 深度先验（只用训练视角推理，测试视角不进入前馈模型）。
 
     source scripts/feedforward/env.sh
-    CUDA_VISIBLE_DEVICES=<gpu> python scripts/bench/prior_t010.py --scene scan24_L2
+    CUDA_VISIBLE_DEVICES=<gpu> python scripts/bench/prior_t010.py --scene scan24_L2 [--dataset seathru_nerf]
 
 1. 建 $UWGS_OUT/T010/data/<scene>/da3_in/images/（只链接 split.json 的 train 图）；
 2. scripts/feedforward/infer.py --model da3 推理到 $UWGS_OUT/T010/data/<scene>/da3/；
@@ -29,9 +29,11 @@ OUT = Path(os.environ.get("UWGS_OUT", REPO / "outputs"))
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", required=True)
+    ap.add_argument("--dataset", default="dtu_water", choices=["dtu_water", "seathru_nerf"])
     a = ap.parse_args()
-    S = DATA / "processed/dtu_water" / a.scene
-    V = OUT / "T010/data" / a.scene
+    S = DATA / "processed" / a.dataset / a.scene
+    # SeaThru-NeRF（T011 B4t/B6）：写到 T005 的 PGSR 数据视图下，位姿用 COLMAP（sparse/0），没有深度真值
+    V = OUT / "T010/data" / a.scene if a.dataset == "dtu_water" else OUT / "T005/data/seathru_nerf" / a.scene
     sp = json.loads((S / "split.json").read_text())
     inp = V / "da3_in"
     (inp / "images").mkdir(parents=True, exist_ok=True)
@@ -61,13 +63,15 @@ def main():
         c = ff / "conf" / f"{n}.npy"
         if c.exists():
             np.save(pd / "conf" / f"{n}.npy", np.load(c).astype(np.float32))
+        if not (S / "depth_gt").is_dir():
+            continue
         g = np.load(S / "depth_gt" / f"{n}.npy")
         dd = np.asarray(Image.fromarray(d).resize((g.shape[1], g.shape[0]), Image.NEAREST))
         m = g > 0
         absrel.append(float(np.mean(np.abs(dd[m] - g[m]) / g[m])))
     meta = {"sim3_scale": float(s), "center_resid_mean": float(resid.mean()),
             "center_resid_rel": float(resid.mean() / np.linalg.norm(cg - cg.mean(0), axis=1).mean()),
-            "prior_absrel_train_mean": float(np.mean(absrel)), "num_views": len(names)}
+            "prior_absrel_train_mean": float(np.mean(absrel)) if absrel else None, "num_views": len(names)}
     (pd / "meta.json").write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta))
 
