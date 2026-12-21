@@ -1,0 +1,5 @@
+# DTU（归一化坐标，物体约在单位球内）：与 2DGS DTU 评测相同的 TSDF 参数
+voxel_size: 0.004
+sdf_trunc: 0.016
+depth_trunc: 3.0
+num_cluster: 1

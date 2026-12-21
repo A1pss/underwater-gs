@@ -2,7 +2,7 @@
 
 指标定义以 [docs/metrics.md](../docs/metrics.md) 为准。在 `uwgs-gs` 环境、仓库根目录下运行（以 `python -m eval.xxx` 方式调用）。
 
-第一期（已完成）：渲染指标、效率指标、总入口、汇总。第二期（位姿、深度、TSDF、网格）待做。
+第一期：渲染指标、效率指标、总入口、汇总。第二期：位姿、深度、TSDF、网格。两期均已完成（见 reports/T006.md）。
 
 ## 目录约定
 
@@ -105,3 +105,28 @@ python -m eval.depth_metrics --pred <depth 目录> --gt <depth_gt 目录> [--ali
 
 - 两个目录里的 `.npy` 按文件名（去扩展名）配对；预测双线性插值到真值分辨率；只在真值 > 0 且有限处计算。
 - `median`（默认，docs/metrics.md 主口径）：每场景一个全局中值尺度；`median_per_image` 只作补充。
+
+## 8. 统一 TSDF 融合 `tsdf.py`（T006 第二期，T005 中写成）
+
+```bash
+python -m eval.tsdf --depth <深度目录，<名字>.npy> --poses <poses.txt 或 COLMAP sparse 目录> \
+    --intrinsics <K.json> --config configs/eval/tsdf_<dataset>.yaml --out mesh.ply [--rgb <彩色图目录>]
+```
+
+- 所有方法用同一份 `configs/eval/tsdf_<dataset>.yaml`（`voxel_size`、`sdf_trunc`、`depth_trunc`、`num_cluster`）；深度是相机系 z，与位姿同单位，0 或非有限值视为无效。
+- 内参 JSON 可以是一份 `{"width","height","fx","fy","cx","cy"}`，也可以按文件名各给一份；深度分辨率不同时按比例缩放。
+- 2DGS 模型可用 `scripts/baselines/export_2dgs_depth.py` 导出深度、位姿、内参（DTU 上要加 `--depth_ratio 1.0 --mask`）。
+  核对：2DGS DTU scan24 用本脚本重融合，DTU Chamfer 0.511 mm，2DGS 自带 TSDF 网格 0.491 mm（差 4%）。
+
+## 9. 网格指标 `mesh_metrics.py`（T006 第二期，T005 中写成）
+
+```bash
+# 通用：两份网格或点云，表面按面积均匀采样到间距 density 后比较
+python -m eval.mesh_metrics --pred mesh.ply --gt gt.ply --density 0.01 [--tau 0.05] [--max-dist ...] --out m.json
+# DTU 官方口径：掩膜裁剪（膨胀 24 像素）、毫米坐标、ObsMask 观测体素、地平面以上真值点、20 mm 截断
+python -m eval.mesh_metrics --dtu --pred mesh.ply --scan-dir data/processed/dtu/scan24 [--gt-dir <官方真值目录>] --out m.json
+```
+
+- 输出 `chamfer_acc`、`chamfer_comp`、`chamfer`，给 `--tau` 时加 `precision`、`recall`、`fscore`，两边都有法向时加 `normal_err_deg`（0~90°，不分正反面）。
+- 与官方 DTUeval-python 的差别：官方在三角形上规则采样并逐点半径去重（先随机打乱，结果不确定）；这里按面积随机采样（固定种子）+ 体素下采样，可复现。
+  在 T005 的 5 个 DTU 网格上与 2DGS / PGSR 自带脚本相差 0.01%~1.1%（`results/T005/dtu.csv`）。
