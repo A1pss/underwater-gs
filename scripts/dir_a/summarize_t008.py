@@ -20,7 +20,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 OUT = Path(os.environ.get("UWGS_OUT", REPO / "outputs")) / "T007"
 RES = REPO / "results" / "T008"
-GROUPS = {"uwgsa": "A0", "a2m": "A1", "a2u": "A2", "a2c": "A3", "a2t": "A4", "a2ct": "A5", "a2mct": "A6"}
+GROUPS = {"uwgsa": "A0", "a2m": "A1", "a2u": "A2", "a2c": "A3", "a2t": "A4", "a2ct": "A5", "a2mct": "A6",
+          "a2ctL0p3": "A5_lam0.3", "a2mctL0p3": "A6_lam0.3"}  # λ 敏感性（1 个种子）
 SCENES = {
     "seathru_nerf": ["Curasao", "IUI3-RedSea", "JapaneseGradens-RedSea", "Panama"],
     "sotrue": ["turbid0_trial1", "turbid1_trial1", "turbid2_trial1"],
@@ -88,7 +89,7 @@ def collect():
             d = OUT / ds / sc
             if d.exists():
                 runs += [rd for rd in d.iterdir()
-                         if (m := re.match(r"^([a-z0-9]+)_da3(?:_seed(\d+))?$", rd.name)) and m.group(1) in GROUPS]
+                         if (m := re.match(r"^([A-Za-z0-9]+)_da3(?:_seed(\d+))?$", rd.name)) and m.group(1) in GROUPS]
     _prefetch(runs)
     for ds, scenes in SCENES.items():
         for sc in scenes:
@@ -96,7 +97,7 @@ def collect():
             if not d.exists():
                 continue
             for rd in sorted(d.iterdir()):
-                m = re.match(r"^([a-z0-9]+)_da3(?:_seed(\d+))?$", rd.name)
+                m = re.match(r"^([A-Za-z0-9]+)_da3(?:_seed(\d+))?$", rd.name)
                 if not m or m.group(1) not in GROUPS:
                     continue
                 r = {"dataset": ds, "scene": sc, "group": GROUPS[m.group(1)], "run": rd.name, "seed": int(m.group(2) or 0)}
