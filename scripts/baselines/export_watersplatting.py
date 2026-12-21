@@ -10,6 +10,8 @@
 - medium.json          介质参数：σ_attn、σ_bs、c_med 由方向 MLP 给出、随视线方向变化，这里报测试视角全部像素的均值与标准差；
                        σ 已换算到 COLMAP 单位长度（σ_colmap = σ_ns × scale）
 - efficiency.json      fps（完整前向 get_outputs）、num_gaussians
+- intrinsics.json      每张图在渲染分辨率下的 fx fy cx cy（T010 加，统一 TSDF 用）
+--split train（T010 加）：只导出训练视角的 renders/restored/depth 与 intrinsics.json，不测 FPS、不写介质参数。
 """
 
 import json
@@ -33,17 +35,20 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--fps_repeats", type=int, default=5)
+    ap.add_argument("--split", default="test", choices=["test", "train"],
+                    help="T010 加：train 时只导出训练视角的深度与内参（供统一 TSDF），不测 FPS、不写介质参数")
     a = ap.parse_args()
     out = Path(a.out)
     for d in ["renders", "restored", "depth"]:
         (out / d).mkdir(parents=True, exist_ok=True)
     cfg, pipeline, ckpt, step = eval_setup(Path(a.config), test_mode="test")
     model = pipeline.model.eval()
-    ds = pipeline.datamanager.eval_dataset
+    ds = pipeline.datamanager.eval_dataset if a.split == "test" else pipeline.datamanager.train_dataset
     scale = float(ds._dataparser_outputs.dataparser_scale)
     names = [Path(p).stem for p in ds.image_filenames]
     cams = ds.cameras
     stats = {k: [] for k in ["medium_attn", "medium_bs", "medium_rgb"]}
+    intr = {}
     with torch.no_grad():
         for i, name in enumerate(names):
             o = model.get_outputs_for_camera(cams[i:i + 1])
@@ -52,6 +57,13 @@ def main():
             np.save(out / "depth" / f"{name}.npy", (o["depth"][..., 0] / scale).cpu().numpy().astype(np.float32))
             for k in stats:
                 stats[k].append(o[k].reshape(-1, 3).cpu())
+            c = cams[i]
+            intr[name] = {"width": int(c.width), "height": int(c.height), "fx": float(c.fx), "fy": float(c.fy),
+                          "cx": float(c.cx), "cy": float(c.cy)}
+        (out / "intrinsics.json").write_text(json.dumps(intr, indent=1))
+        if a.split == "train":
+            print(f"train: {len(names)} 张深度 -> {out}")
+            return
         fps = measure_fps(lambda c: model.get_outputs_for_camera(c), [cams[i:i + 1] for i in range(len(names))],
                           warmup=10, repeats=a.fps_repeats)
     medium = {"method": "water_splatting", "step": int(step), "dataparser_scale": scale,
