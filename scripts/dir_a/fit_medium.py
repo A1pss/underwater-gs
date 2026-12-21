@@ -7,6 +7,9 @@
   2. 所有像素的深度在 1~99 百分位间等分 10 个区间，每个区间每个通道取最暗的 1% 像素（值与深度）。
   3. 对每个通道拟合 B∞、σ_bs：σ 在 [1e-3, 30]/z_med 上取 400 个对数间隔网格，给定 σ 时 B∞ 有闭式最小二乘解
      （截断到 [0, 1]），取残差最小者。σ 落在网格端点视为未收敛（记 converged=false）。
+  4. （T010 加）可辨识性检查：若 σ·z_p1 > 2（在最近的 1% 深度处后向散射就已饱和 86% 以上），说明观测到的深度范围里
+     B∞·(1 − exp(−σz)) 几乎是常数，B∞ 与 σ 无法分开（DTU-Water 上 σ 被拟到真值的 20~40 倍），也记为未收敛。
+     T007/T008 用过的视图里收敛通道的 σ·z_p1 最大 1.19，不受影响。
 深度单位与 sparse/0 一致（T004 同一次推理的位姿和深度），σ 单位是 1/(sparse 单位)；模型里再除以 dataparser 尺度。
 
     python scripts/dir_a/fit_medium.py <view_dir> [<view_dir> ...]
@@ -74,11 +77,16 @@ def main():
         zmed = float(np.median(z))
         dp = dark_points(z, rgb)
         fits = [fit_channel(*dp[c], zmed) for c in range(3)]
+        zp1 = float(np.percentile(z, 1))
+        for f in fits:
+            f["identifiable"] = f["sigma_bs"] * zp1 <= 2.0
+            f["converged"] = bool(f["converged"] and f["identifiable"])
         res = {
             "B_inf": [f["B_inf"] for f in fits],
             "sigma_bs": [f["sigma_bs"] for f in fits],
             "rmse": [f["rmse"] for f in fits],
             "converged": [f["converged"] for f in fits],
+            "identifiable": [bool(f["identifiable"]) for f in fits],
             "depth_median": zmed,
             "depth_p1_p99": [float(x) for x in np.percentile(z, [1, 99])],
             "num_train": ntrain,
