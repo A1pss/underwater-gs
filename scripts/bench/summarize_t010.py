@@ -1,7 +1,7 @@
 """T010 汇总：DTU-Water 上各方法 × 档位的渲染、深度、几何指标。
 
 读 $UWGS_OUT/T010/<scan>_L<k>/<method>[_seedN]/metrics.json（跳过以 _ 开头的目录，那是作废的运行），
-另外把 T011 的 UW-PGSR 变体（$UWGS_OUT/T011/<scan>_L<k>/<B0|B0p|B1|B4t|B6>）作为方法 uwpgsr_<变体> 一并列出。
+另外把 T011 的 UW-PGSR 变体（$UWGS_OUT/T011/<scan>_L<k>/<变体>）作为方法 uwpgsr_<变体> 一并列出。
 输出：
   results/T010/runs.csv     逐运行
   results/T010/summary.csv  方法 × 档位，主表 5 个扫描（24、37、63、105、114）seed 0 的均值；n 为实际凑齐的扫描数
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(os.environ.get("UWGS_OUT", ROOT / "outputs"))
 RES = ROOT / "results" / "T010"
 SCANS = [24, 37, 63, 105, 114]
-UW = ["B0", "B0p", "B1", "B4t", "B6"]
+UW = ["B0", "B0p", "B1", "B1d", "B2", "B4", "B4t", "B5", "B5s", "B6", "B7"]
 METHODS = ["3dgs", "2dgs", "pgsr", "ws", "a2"] + [f"uwpgsr_{v}" for v in UW]
 KEYS = ["psnr", "ssim", "lpips_vgg", "depth_absrel", "depth_delta1", "chamfer", "chamfer_acc", "chamfer_comp"]
 EFF = ["train_min", "peak_mem_gb"]

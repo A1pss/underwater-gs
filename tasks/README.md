@@ -25,7 +25,7 @@
 | [T008](T008-medium-init-depth-prior.md) | 方向 A（二）：介质闭式初始化 + 置信度 × 透射率加权深度先验 | T007 | 完成 | [报告](../reports/T008.md) | 介质初始化在 6 NTU +3.7 dB；深度先验让 FLSea 深度 AbsRel 0.093→0.062~0.068，但 SOTRUE 清水渲染降 2~3 dB；置信度加权无益，透射率加权有用 |
 | [T009](T009-dtu-water.md) | 合成水下 DTU（DTU-Water）：有几何真值的可控浊度数据 | T002、T006 | 完成 | [报告](../reports/T009.md) | 15 扫描 × 4 档；真值深度反投影误差 0.16~0.23 mm；红通道透射率 1.00/0.61/0.37/0.15；与 SOTRUE NTU 无法可靠对应 |
 | [T010](T010-dtu-water-bench.md) | DTU-Water 基准：浊度升高时各方法的渲染与几何退化 | T003、T005、T006、T008、T009 | 完成 | [报告](../reports/T010.md) | 表面型方法 L0→L3 Chamfer 坏 2~3.7 倍，介质型几何一直差；PSNR 与 Chamfer 排序相关性 L0 0.60→L3 0.03；方向 B 要改进的是 L3 |
-| [T011](T011-dir-b-uwpgsr.md) | 方向 B（一）：PGSR + 逐像素介质成像（UW-PGSR） | T005、T009、T010 | 进行中 | | B4t（透射率加权先验）DTU-Water L3 Chamfer 比 PGSR 低 31%；B6 在 SeaThru 上基本消除伪几何；B0p 对照与 B6 全场景在跑 |
+| [T011](T011-dir-b-uwpgsr.md) | 方向 B（一）：PGSR + 逐像素介质成像（UW-PGSR） | T005、T009、T010 | 完成 | [报告](../reports/T011.md) | 最终配置 B6（介质 + 透射率加权 DA3 先验 + 透明度稀疏）：SeaThru 水体假表面 0.52~0.94→0~0.06；DTU-Water L3 Chamfer −24%；几何收益主要来自先验，介质参数不可辨识 |
 
 ## 后续任务（尚未编写）
 

@@ -6,7 +6,7 @@
 伪几何比例口径与 T005 相同（scripts/baselines/make_fig_t005.py）：测试视角上深度小于 WaterSplatting 同像素深度一半的像素比例。
 输出 reports/figs/T011_seathru.jpg、results/T011/floaters.csv。
 
-    python scripts/dir_b/make_fig_t011.py [--scenes Curasao IUI3-RedSea JapaneseGradens-RedSea Panama] [--variant B6] [--stat-variants B1 B5 B6]
+    python scripts/dir_b/make_fig_t011.py [--scenes Curasao IUI3-RedSea JapaneseGradens-RedSea Panama] [--variant B6] [--stat-variants B1 B0p B5 B6]
 """
 import argparse
 import csv
@@ -30,17 +30,23 @@ def uw_paths(scene, var, name, kind="renders"):
 
 
 def near_frac(d, ref):
+    """返回 (全图伪几何比例, 水体区域假表面比例)。
+    全图：深度小于 WaterSplatting 同像素深度一半的像素占全图的比例（T005 口径）。
+    水体区域：WaterSplatting 深度大于该图中值 2 倍的像素视为开阔水体，其中深度小于 WaterSplatting 一半的比例
+    （前者会漏掉“在中等距离立一堵墙”的情况，后者专门看水体里有没有假表面）。"""
     if d.shape != ref.shape:
         d = np.asarray(Image.fromarray(d).resize((ref.shape[1], ref.shape[0]), Image.NEAREST))
     ok = np.isfinite(d) & (d > 0)
-    return float(((d < 0.5 * ref) & ok).mean())
+    near = (d < 0.5 * ref) & ok
+    water = ref > 2 * np.median(ref)
+    return float(near.mean()), float((near & water).sum() / max(water.sum(), 1))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenes", nargs="+", default=["Curasao", "IUI3-RedSea", "JapaneseGradens-RedSea", "Panama"])
     ap.add_argument("--variant", default="B6", help="画图用的变体")
-    ap.add_argument("--stat-variants", nargs="+", default=["B1", "B5", "B6"], help="算伪几何比例的变体")
+    ap.add_argument("--stat-variants", nargs="+", default=["B1", "B0p", "B5", "B6"], help="算伪几何比例的变体")
     ap.add_argument("--width", type=int, default=300)
     a = ap.parse_args()
     cmap = matplotlib.colormaps["turbo_r"]
@@ -74,8 +80,9 @@ def main():
             if (OUT / "T011" / sc / v / "test/depth").is_dir():
                 gets.append(("uwpgsr_" + v, lambda n, v=v: np.load(uw_paths(sc, v, n)[1])))
         for m, get in gets:
-            fr = [near_frac(get(n).astype(np.float32), np.load(paths(sc, "water_splatting", n)[1])) for n in names]
-            stats.append({"scene": sc, "method": m, "near_frac_vs_ws": np.mean(fr), "views": len(names)})
+            fr = np.array([near_frac(get(n).astype(np.float32), np.load(paths(sc, "water_splatting", n)[1])) for n in names])
+            stats.append({"scene": sc, "method": m, "near_frac_vs_ws": fr[:, 0].mean(), "water_fake_surface": fr[:, 1].mean(),
+                          "views": len(names)})
     W = 5 * (a.width + 2); H = sum(r[0].height + 2 for r in rows_img)
     canvas = Image.new("RGB", (W, H), (255, 255, 255)); y = 0
     for r in rows_img:
