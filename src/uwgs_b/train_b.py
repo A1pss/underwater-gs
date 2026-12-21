@@ -2,7 +2,8 @@
 # 在 external/PGSR 目录下运行（PYTHONPATH 含仓库根目录）：
 #   python /shares2/mingde/ip/src/uwgs_b/train_b.py -s <数据> -m <输出> --eval -r 2 --ncc_scale 0.5 --medium global
 # 新参数：--medium off|global|dir（off 时与 PGSR 完全相同）、--medium_lr、--sigma0（默认 0.1 / 初始点中值深度）、
-#   --seed（不给时与 PGSR 相同；PGSR 的 safe_state 实际把种子置为 0）。
+#   --seed（不给时与 PGSR 相同；PGSR 的 safe_state 实际把种子置为 0）；
+#   --depth_weight none|uniform|conf|trans|conf_trans、--depth_lambda、--depth_decay_steps（B4：DA3 深度先验，读 <source>/prior/）。
 # PGSR 许可：仅限教育、研究和非营利用途，衍生作品须开源并保留版权声明（见 external/PGSR/LICENSE）。
 #
 # Copyright (C) 2023, Inria
@@ -127,6 +128,24 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
         medium = Medium(margs.medium, sigma0=sigma0).cuda()
         medium_opt = torch.optim.Adam(medium.parameters(), lr=margs.medium_lr)
         print(f"[T011] medium={margs.medium} sigma0={sigma0:.4g}（初始点中值深度 {zmed:.4g}）")
+
+    # T011（B4）：前馈深度先验 <source>/prior/{depth,conf}/<stem>.npy（与位姿同单位，T010 的 prior_t010.py 生成）
+    priors = {}
+    if margs.depth_weight != "none":
+        import numpy as _np
+        from PIL import Image as _Image
+        pdir = os.path.join(dataset.source_path, "prior")
+        for c in scene.getTrainCameras():
+            st = os.path.splitext(c.image_name)[0]
+            H, W = int(c.image_height), int(c.image_width)
+            d = _np.load(os.path.join(pdir, "depth", f"{st}.npy")).astype(_np.float32)
+            d = _np.asarray(_Image.fromarray(d).resize((W, H), _Image.NEAREST))
+            cf = _np.load(os.path.join(pdir, "conf", f"{st}.npy")).astype(_np.float32)
+            p95 = float(_np.percentile(cf, 95))
+            cf = _np.clip((cf - 1.0) / max(p95 - 1.0, 1e-6), 0.0, 1.0)
+            cf = _np.asarray(_Image.fromarray(cf).resize((W, H), _Image.NEAREST))
+            priors[c.image_name] = (torch.from_numpy(d)[None].cuda(), torch.from_numpy(cf)[None].cuda())
+        print(f"[T011] depth prior: {len(priors)} 张，权重 {margs.depth_weight}，λ {margs.depth_lambda}，{margs.depth_decay_steps} 步内线性降到 0")
     
     if checkpoint:
         (model_params, first_iter) = torch.load(checkpoint)
@@ -196,6 +215,21 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
             A = render_pkg["rendered_alpha"]
             dirs = ray_dirs(viewpoint_cam) if margs.medium == "dir" else None
             image = medium(image, A, D.detach() if margs.medium_depth_detach else D, dirs)
+        prior_loss = None
+        if priors and viewpoint_cam.image_name in priors:  # T011（B4）：L = Σ w·|log D − log Dp| / Σ w
+            lam = margs.depth_lambda * max(0.0, 1.0 - iteration / margs.depth_decay_steps) if margs.depth_decay_steps > 0 else margs.depth_lambda
+            if lam > 0:
+                dp, cf = priors[viewpoint_cam.image_name]
+                Dr = render_pkg["plane_depth"].reshape(1, *image.shape[1:])
+                Ar = render_pkg["rendered_alpha"].detach()
+                w = ((dp > 0) & (Dr > 0) & (Ar > 0.1)).float()
+                if margs.depth_weight in ("conf", "conf_trans"):
+                    w = w * cf
+                if margs.depth_weight in ("trans", "conf_trans") and medium is not None:
+                    sa, _, _ = medium.params(ray_dirs(viewpoint_cam) if margs.medium == "dir" else None)
+                    w = w * torch.exp(-sa.detach().mean(0, keepdim=True) * dp)
+                diff = (torch.log(Dr.clamp_min(1e-6)) - torch.log(dp.clamp_min(1e-6))).abs()
+                prior_loss = lam * (w * diff).sum() / w.sum().clamp_min(1e-6)
         
         # Loss
         ssim_loss = (1.0 - ssim(image, gt_image))
@@ -206,6 +240,8 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
             Ll1 = l1_loss(image, gt_image)
         image_loss = (1.0 - opt.lambda_dssim) * Ll1 + opt.lambda_dssim * ssim_loss
         loss = image_loss.clone()
+        if prior_loss is not None:  # T011（B4）
+            loss = loss + prior_loss
         
         # scale loss
         if visibility_filter.sum() > 0:
@@ -528,6 +564,9 @@ if __name__ == "__main__":
     parser.add_argument("--sigma0", type=float, default=-1.0)
     parser.add_argument("--medium_depth_detach", action="store_true")
     parser.add_argument("--seed", type=int, default=22)
+    parser.add_argument("--depth_weight", default="none", choices=["none", "uniform", "conf", "trans", "conf_trans"])
+    parser.add_argument("--depth_lambda", type=float, default=0.3)
+    parser.add_argument("--depth_decay_steps", type=int, default=15000)
     args = parser.parse_args(sys.argv[1:])
     args.save_iterations.append(args.iterations)
     

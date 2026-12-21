@@ -14,12 +14,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dir_a"))
 from job_queue import foreign_procs  # noqa: E402
 
 
-def any_procs(gpu: int) -> bool:
+def n_procs(gpu: int) -> int:
     uuid = subprocess.run(["nvidia-smi", "-i", str(gpu), "--query-gpu=uuid", "--format=csv,noheader"],
                           capture_output=True, text=True).stdout.strip()
     rows = subprocess.run(["nvidia-smi", "--query-compute-apps=gpu_uuid", "--format=csv,noheader"],
                           capture_output=True, text=True).stdout.split()
-    return uuid in rows
+    return rows.count(uuid)
+
+
+def any_procs(gpu: int) -> bool:
+    return n_procs(gpu) > 0
 
 
 def main():
@@ -29,6 +33,8 @@ def main():
     ap.add_argument("--log", required=True)
     ap.add_argument("--also-busy-if-own", action="store_true",
                     help="卡上有本用户其他进程（不属于本队列）时也视为占用")
+    ap.add_argument("--max-per-gpu", type=int, default=0,
+                    help="大于 0 时：卡上计算进程数（都是本用户的）少于该值才启动，可让一张卡同时跑多个任务")
     a = ap.parse_args()
     log = Path(a.log); log.mkdir(parents=True, exist_ok=True)
     cmds = [l.strip() for l in open(a.cmds) if l.strip() and not l.startswith("#")]
@@ -51,7 +57,10 @@ def main():
                     busy_noted.add(g)
                 continue
             busy_noted.discard(g)
-            if a.also_busy_if_own and any_procs(g):
+            if a.max_per_gpu > 0:
+                if n_procs(g) >= a.max_per_gpu:
+                    continue
+            elif a.also_busy_if_own and any_procs(g):
                 continue
             c = cmds.pop(0).replace("{gpu}", str(g))
             print(f"[{time.strftime('%H:%M')}] gpu{g} 启动: {c}", flush=True)
