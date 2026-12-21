@@ -2,7 +2,7 @@
 # T010：DTU-Water 上训练一个方法并完成全部评测。
 #   用法：bash scripts/bench/run_t010b.sh <3dgs|2dgs|pgsr|ws|a2...> <scan24_L2> <gpu> [seed]
 # run_t010b.sh 是 run_t010.sh 的副本（原脚本有任务在跑，不能原地改），多了 a2 变体：
-#   a2 = 介质初始化 + 透射率加权 + λ 0.3（T008 推荐）；a2[m][u|c|t|ct][L<λ>][D<千步>] 命名同 scripts/dir_a/train.sh。
+#   a2 = 介质初始化 + 透射率加权 + λ 0.3（T008 推荐），位姿优化关闭（真值位姿）；a2[m][u|c|t|ct][L<λ>][D<千步>] 命名同 scripts/dir_a/train.sh。
 # 输出 $UWGS_OUT/T010/<scene>/<method>[_seedN]/：train/（训练视角深度、统一 TSDF 网格）、test/（测试视角渲染图与深度）、
 #   metrics.json（渲染 + 深度 + 几何）、efficiency.json。
 # 数据视图 $UWGS_OUT/T010/data/<scene>/：images -> processed/dtu_water/<scene>/images；sparse/0 与平铺文件（PGSR 读平铺）；
@@ -65,6 +65,9 @@ if [ ! -f $O/efficiency.json ] || ! grep -q train_min $O/efficiency.json; then
         [ -n "${BASH_REMATCH[4]}" ] && X="$X --pipeline.model.depth-lambda ${BASH_REMATCH[4]//p/.}"
         [ -n "${BASH_REMATCH[6]}" ] && X="$X --pipeline.model.depth-decay-steps ${BASH_REMATCH[6]}000"
       else echo "bad a2 method $M"; exit 1; fi
+      # DTU-Water 用真值位姿：关掉 uwgs-a 的训练视角位姿优化。开着时训练位姿会漂，测试视角直接用真值位姿渲染就对不齐
+      # （scan24_L2 上开着为 27.9 dB，WaterSplatting 32.9 dB）。T007 的 TTPO 是给估计位姿用的，这里不需要。
+      X="$X --pipeline.model.camera-optimizer.mode off"
       [ -d $V/prior/depth ] || { echo "缺 DA3 先验：先跑 scripts/bench/prior_t010.sh $SCENE $GPU"; exit 1; }
     fi
     cd $R
