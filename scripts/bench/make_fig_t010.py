@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 # 类别色按固定顺序分配（dataviz 参考调色板 1–6 号），方法与颜色一一对应，不随筛选变化
-METHODS = [("uwpgsr", "UW-PGSR (ours, dir. B)", "#257de0"), ("pgsr", "PGSR", "#f47230"),
+METHODS = [("uwpgsr_B6", "UW-PGSR (ours, dir. B)", "#257de0"), ("pgsr", "PGSR", "#f47230"),
            ("2dgs", "2DGS", "#00b894"), ("ws", "WaterSplatting", "#f2a600"),
            ("a2", "uwgs-a2 (dir. A)", "#ee7fac"), ("3dgs", "3DGS", "#008a17")]
 TEXT, MUTED, GRID = "#191919", "#666666", "#e5e5e5"
