@@ -1,0 +1,92 @@
+"""T011：SeaThru-NeRF 上 UW-PGSR 与 PGSR、WaterSplatting 的对比图 + 伪几何比例。
+
+每个场景两行：第 1 行 真值 | PGSR | UW-PGSR 渲染 I | UW-PGSR 复原 J | WaterSplatting；
+第 2 行（空）| PGSR、UW-PGSR、WaterSplatting 的渲染深度（turbo_r，三者合并的 2%–98% 分位作共同色标）。
+伪几何比例口径与 T005 相同（scripts/baselines/make_fig_t005.py）：测试视角上深度小于 WaterSplatting 同像素深度一半的像素比例。
+输出 reports/figs/T011_seathru.jpg、results/T011/floaters.csv。
+
+    python scripts/dir_b/make_fig_t011.py [--scenes Curasao IUI3-RedSea JapaneseGradens-RedSea Panama] [--variant B1]
+"""
+import argparse
+import csv
+import json
+import os
+import sys
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/baselines"))
+from make_fig_t005 import DATA, OUT, label, paths  # noqa: E402
+
+
+def uw_paths(scene, var, name, kind="renders"):
+    r = OUT / "T011" / scene / var / "test"
+    return r / kind / f"{name}.png", r / "depth" / f"{name}.npy"
+
+
+def near_frac(d, ref):
+    if d.shape != ref.shape:
+        d = np.asarray(Image.fromarray(d).resize((ref.shape[1], ref.shape[0]), Image.NEAREST))
+    ok = np.isfinite(d) & (d > 0)
+    return float(((d < 0.5 * ref) & ok).mean())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scenes", nargs="+", default=["Curasao", "IUI3-RedSea", "JapaneseGradens-RedSea", "Panama"])
+    ap.add_argument("--variant", default="B1")
+    ap.add_argument("--width", type=int, default=300)
+    a = ap.parse_args()
+    cmap = matplotlib.colormaps["turbo_r"]
+    rows_img, stats = [], []
+    for sc in a.scenes:
+        if not (OUT / "T011" / sc / a.variant / "test/depth").is_dir():
+            print(f"跳过 {sc}：没有导出"); continue
+        test = json.loads((DATA / sc / "split.json").read_text())["test"]
+        names = [Path(n).stem for n in test]
+        n0 = names[0]
+        gt = Image.open(DATA / sc / "images" / test[0]).convert("RGB")
+        w = a.width; h = round(gt.height * w / gt.width)
+        rs = lambda p: Image.open(p).convert("RGB").resize((w, h), Image.BICUBIC)
+        r1 = [label(gt.resize((w, h), Image.BICUBIC), "GT"),
+              label(rs(paths(sc, "pgsr", n0)[0]), "PGSR"),
+              label(rs(uw_paths(sc, a.variant, n0)[0]), "UW-PGSR I"),
+              label(rs(uw_paths(sc, a.variant, n0, "restored")[0]), "UW-PGSR J"),
+              label(rs(paths(sc, "water_splatting", n0)[0]), "WaterSplatting")]
+        depths = {"PGSR": np.load(paths(sc, "pgsr", n0)[1]), "UW-PGSR": np.load(uw_paths(sc, a.variant, n0)[1]),
+                  "WaterSplatting": np.load(paths(sc, "water_splatting", n0)[1])}
+        rz = {k: np.asarray(Image.fromarray(v.astype(np.float32)).resize((w, h), Image.NEAREST)) for k, v in depths.items()}
+        allv = np.concatenate([v.ravel() for v in rz.values()]); allv = allv[np.isfinite(allv) & (allv > 0)]
+        lo, hi = np.percentile(allv, [2, 98])
+        r2 = [Image.new("RGB", (w, h), (255, 255, 255))]
+        for k in ["PGSR", "UW-PGSR"]:
+            r2.append(label(Image.fromarray((cmap(np.clip((rz[k] - lo) / (hi - lo), 0, 1))[..., :3] * 255).astype(np.uint8)), f"{k} depth"))
+        r2.append(Image.new("RGB", (w, h), (255, 255, 255)))
+        k = "WaterSplatting"
+        r2.append(label(Image.fromarray((cmap(np.clip((rz[k] - lo) / (hi - lo), 0, 1))[..., :3] * 255).astype(np.uint8)), f"{k} depth"))
+        rows_img += [r1, r2]
+        for m, get in [("pgsr", lambda n: np.load(paths(sc, "pgsr", n)[1])),
+                       ("uwpgsr_" + a.variant, lambda n: np.load(uw_paths(sc, a.variant, n)[1]))]:
+            fr = [near_frac(get(n).astype(np.float32), np.load(paths(sc, "water_splatting", n)[1])) for n in names]
+            stats.append({"scene": sc, "method": m, "near_frac_vs_ws": np.mean(fr), "views": len(names)})
+    W = 5 * (a.width + 2); H = sum(r[0].height + 2 for r in rows_img)
+    canvas = Image.new("RGB", (W, H), (255, 255, 255)); y = 0
+    for r in rows_img:
+        for j, im in enumerate(r):
+            canvas.paste(im, (j * (a.width + 2), y))
+        y += r[0].height + 2
+    out = ROOT / "reports/figs/T011_seathru.jpg"; canvas.save(out, quality=92); print(f"-> {out}")
+    p = ROOT / "results/T011/floaters.csv"; p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "w", newline="") as f:
+        wr = csv.DictWriter(f, fieldnames=list(stats[0])); wr.writeheader()
+        for s in stats:
+            wr.writerow({k: (f"{v:.4f}" if isinstance(v, float) else v) for k, v in s.items()})
+    print(open(p).read())
+
+
+if __name__ == "__main__":
+    main()

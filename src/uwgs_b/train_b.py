@@ -242,6 +242,8 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
         loss = image_loss.clone()
         if prior_loss is not None:  # T011（B4）
             loss = loss + prior_loss
+        if medium is not None and margs.alpha_reg > 0 and iteration >= margs.alpha_reg_from:  # T011（B5）：透明度稀疏，让水体由介质项解释
+            loss = loss + margs.alpha_reg * render_pkg["rendered_alpha"].mean()
         
         # scale loss
         if visibility_filter.sum() > 0:
@@ -567,6 +569,8 @@ if __name__ == "__main__":
     parser.add_argument("--depth_weight", default="none", choices=["none", "uniform", "conf", "trans", "conf_trans"])
     parser.add_argument("--depth_lambda", type=float, default=0.3)
     parser.add_argument("--depth_decay_steps", type=int, default=15000)
+    parser.add_argument("--alpha_reg", type=float, default=0.0)  # T011（B5）
+    parser.add_argument("--alpha_reg_from", type=int, default=3000)
     args = parser.parse_args(sys.argv[1:])
     args.save_iterations.append(args.iterations)
     
