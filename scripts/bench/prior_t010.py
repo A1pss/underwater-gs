@@ -29,11 +29,13 @@ OUT = Path(os.environ.get("UWGS_OUT", REPO / "outputs"))
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", required=True)
-    ap.add_argument("--dataset", default="dtu_water", choices=["dtu_water", "seathru_nerf"])
+    ap.add_argument("--dataset", default="dtu_water", choices=["dtu_water", "seathru_nerf", "sotrue"])
     a = ap.parse_args()
     S = DATA / "processed" / a.dataset / a.scene
     # SeaThru-NeRF（T011 B4t/B6）：写到 T005 的 PGSR 数据视图下，位姿用 COLMAP（sparse/0），没有深度真值
-    V = OUT / "T010/data" / a.scene if a.dataset == "dtu_water" else OUT / "T005/data/seathru_nerf" / a.scene
+    # SOTRUE（T012）：写到 T007 的真值位姿视图下（隔帧 258 张），位姿用视图里的 sparse/0
+    V = {"dtu_water": OUT / "T010/data" / a.scene, "seathru_nerf": OUT / "T005/data/seathru_nerf" / a.scene,
+         "sotrue": OUT / "T007/data/sotrue" / a.scene / "gt"}[a.dataset]
     sp = json.loads((S / "split.json").read_text())
     inp = V / "da3_in"
     (inp / "images").mkdir(parents=True, exist_ok=True)
@@ -46,7 +48,8 @@ def main():
         subprocess.run([sys.executable, str(REPO / "scripts/feedforward/infer.py"), "--model", "da3",
                         "--scene", str(inp), "--out", str(ff)], check=True)
     pred = {Path(k).stem: v for k, v in load_poses(ff / "poses.txt").items()}
-    gt = {Path(k).stem: v for k, v in load_poses(S / "sparse" / "0").items()}
+    gt_model = V / "sparse" / "0" if a.dataset == "sotrue" else S / "sparse" / "0"
+    gt = {Path(k).stem: v for k, v in load_poses(gt_model).items()}
     names = sorted(set(pred) & set(gt))
     cp = camera_centers(np.stack([pred[n] for n in names]))
     cg = camera_centers(np.stack([gt[n] for n in names]))
