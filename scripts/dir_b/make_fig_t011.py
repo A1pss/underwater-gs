@@ -1,11 +1,12 @@
 """T011：SeaThru-NeRF 上 UW-PGSR 与 PGSR、WaterSplatting 的对比图 + 伪几何比例。
 
-每个场景两行：第 1 行 真值 | PGSR | UW-PGSR 渲染 I | UW-PGSR 复原 J | WaterSplatting；
-第 2 行（空）| PGSR、UW-PGSR、WaterSplatting 的渲染深度（turbo_r，三者合并的 2%–98% 分位作共同色标）。
+每个场景两行：第 1 行 真值 | PGSR | UW-PGSR B1 | UW-PGSR <variant> | WaterSplatting 的测试视角渲染（带水）；
+第 2 行（空）| 四者的渲染深度（turbo_r，近红远蓝，四者合并的 2%–98% 分位作共同色标）。
+复原图 J/A 在 A 很小的水体像素上数值不稳，不放进图里。
 伪几何比例口径与 T005 相同（scripts/baselines/make_fig_t005.py）：测试视角上深度小于 WaterSplatting 同像素深度一半的像素比例。
 输出 reports/figs/T011_seathru.jpg、results/T011/floaters.csv。
 
-    python scripts/dir_b/make_fig_t011.py [--scenes Curasao IUI3-RedSea JapaneseGradens-RedSea Panama] [--variant B1]
+    python scripts/dir_b/make_fig_t011.py [--scenes Curasao IUI3-RedSea JapaneseGradens-RedSea Panama] [--variant B6] [--stat-variants B1 B5 B6]
 """
 import argparse
 import csv
@@ -38,7 +39,8 @@ def near_frac(d, ref):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenes", nargs="+", default=["Curasao", "IUI3-RedSea", "JapaneseGradens-RedSea", "Panama"])
-    ap.add_argument("--variant", default="B1")
+    ap.add_argument("--variant", default="B6", help="画图用的变体")
+    ap.add_argument("--stat-variants", nargs="+", default=["B1", "B5", "B6"], help="算伪几何比例的变体")
     ap.add_argument("--width", type=int, default=300)
     a = ap.parse_args()
     cmap = matplotlib.colormaps["turbo_r"]
@@ -54,23 +56,24 @@ def main():
         rs = lambda p: Image.open(p).convert("RGB").resize((w, h), Image.BICUBIC)
         r1 = [label(gt.resize((w, h), Image.BICUBIC), "GT"),
               label(rs(paths(sc, "pgsr", n0)[0]), "PGSR"),
-              label(rs(uw_paths(sc, a.variant, n0)[0]), "UW-PGSR I"),
-              label(rs(uw_paths(sc, a.variant, n0, "restored")[0]), "UW-PGSR J"),
+              label(rs(uw_paths(sc, "B1", n0)[0]), "UW-PGSR B1"),
+              label(rs(uw_paths(sc, a.variant, n0)[0]), f"UW-PGSR {a.variant}"),
               label(rs(paths(sc, "water_splatting", n0)[0]), "WaterSplatting")]
-        depths = {"PGSR": np.load(paths(sc, "pgsr", n0)[1]), "UW-PGSR": np.load(uw_paths(sc, a.variant, n0)[1]),
+        depths = {"PGSR": np.load(paths(sc, "pgsr", n0)[1]), "UW-PGSR B1": np.load(uw_paths(sc, "B1", n0)[1]),
+                  f"UW-PGSR {a.variant}": np.load(uw_paths(sc, a.variant, n0)[1]),
                   "WaterSplatting": np.load(paths(sc, "water_splatting", n0)[1])}
         rz = {k: np.asarray(Image.fromarray(v.astype(np.float32)).resize((w, h), Image.NEAREST)) for k, v in depths.items()}
         allv = np.concatenate([v.ravel() for v in rz.values()]); allv = allv[np.isfinite(allv) & (allv > 0)]
         lo, hi = np.percentile(allv, [2, 98])
         r2 = [Image.new("RGB", (w, h), (255, 255, 255))]
-        for k in ["PGSR", "UW-PGSR"]:
+        for k in rz:
             r2.append(label(Image.fromarray((cmap(np.clip((rz[k] - lo) / (hi - lo), 0, 1))[..., :3] * 255).astype(np.uint8)), f"{k} depth"))
-        r2.append(Image.new("RGB", (w, h), (255, 255, 255)))
-        k = "WaterSplatting"
-        r2.append(label(Image.fromarray((cmap(np.clip((rz[k] - lo) / (hi - lo), 0, 1))[..., :3] * 255).astype(np.uint8)), f"{k} depth"))
         rows_img += [r1, r2]
-        for m, get in [("pgsr", lambda n: np.load(paths(sc, "pgsr", n)[1])),
-                       ("uwpgsr_" + a.variant, lambda n: np.load(uw_paths(sc, a.variant, n)[1]))]:
+        gets = [("pgsr", lambda n: np.load(paths(sc, "pgsr", n)[1]))]
+        for v in a.stat_variants:
+            if (OUT / "T011" / sc / v / "test/depth").is_dir():
+                gets.append(("uwpgsr_" + v, lambda n, v=v: np.load(uw_paths(sc, v, n)[1])))
+        for m, get in gets:
             fr = [near_frac(get(n).astype(np.float32), np.load(paths(sc, "water_splatting", n)[1])) for n in names]
             stats.append({"scene": sc, "method": m, "near_frac_vs_ws": np.mean(fr), "views": len(names)})
     W = 5 * (a.width + 2); H = sum(r[0].height + 2 for r in rows_img)
