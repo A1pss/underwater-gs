@@ -23,7 +23,7 @@ OUT = Path(os.environ.get("UWGS_OUT", REPO / "outputs"))
 RES = REPO / "results" / "T013"
 SCANS = [24, 37, 63, 105, 114]
 GOOD, BAD = [24, 37, 63], [105, 114]
-COMBOS = ["colmap_B0", "colmap_B6", "da3_B0", "da3_B6"]
+COMBOS = ["colmap_B0", "colmap_B6", "da3_B0", "da3_B6", "da3ba_B6"]
 KEYS = ["psnr", "ssim", "lpips_vgg", "depth_absrel", "chamfer", "pose_reg_rate", "pose_ate_rel", "pose_rre_deg",
         "num_test_views"]
 
@@ -66,15 +66,18 @@ def main():
     for s in SCANS:
         for L in range(4):
             sc = f"scan{s}_L{L}"
-            for src in ("colmap", "da3"):
+            for src in ("colmap", "da3", "da3ba"):
                 mj = OUT / "T013" / "poses" / sc / src / "meta.json"
                 if mj.exists():
                     m = json.loads(mj.read_text())
                     poses.append({"scan": s, "level": L, "source": src, "registered": m.get("registered"),
                                   "num_images": m.get("num_images"), "num_points": m.get("num_points"),
                                   "ate_rel": m.get("pose_ate_rel"), "rre_deg": m.get("pose_rre_deg"),
-                                  "auc30": m.get("pose_auc30"), "pose_s": m.get("total_s")})
+                                  "auc30": m.get("pose_auc30"), "pose_s": m.get("total_s"),
+                                  "ba_applied": m.get("ba_applied"), "init_points": m.get("init_points")})
                 for v in ("B0", "B6"):
+                    if src == "da3ba" and v == "B0":
+                        continue
                     r = load_run(OUT / "T013" / sc / f"{src}_{v}")
                     if r:
                         runs.append({"dataset": "dtu_water", "scene": sc, "scan": s, "level": L, "combo": f"{src}_{v}",
