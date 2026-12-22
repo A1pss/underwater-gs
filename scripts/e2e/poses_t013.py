@@ -114,6 +114,14 @@ def main():
         d.symlink_to(f)
     (V / "split.json").write_text(json.dumps({"train": [stem(n) for n in sp["train"]],
                                               "test": [stem(n) for n in sp["test"]]}, indent=1))
+    # 渲染评测用的真值目录：只含有位姿的测试帧（COLMAP 可能漏注册）
+    reg = {Path(k).stem for k in load_poses(sparse)}
+    eg = V / "evalgt"
+    eg.mkdir(exist_ok=True)
+    if not (eg / "images").exists():
+        (eg / "images").symlink_to(S / "images")
+    (eg / "split.json").write_text(json.dumps({"train": [n for n in sp["train"] if stem(n) in reg],
+                                               "test": [n for n in sp["test"] if stem(n) in reg]}, indent=1))
     # 先验：同一次 DA3 推理（需先跑 --source da3）
     ff = OUT / "T013" / "poses" / a.scene / "da3"
     if not (ff / "poses.txt").exists():

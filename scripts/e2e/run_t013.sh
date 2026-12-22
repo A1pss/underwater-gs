@@ -3,7 +3,7 @@
 #   用法：bash scripts/e2e/run_t013.sh <variant B0|B6> <source colmap|da3> <scene> <gpu> [seed]
 #   数据视图 $UWGS_OUT/T013/data/<scene>/<source>（scripts/e2e/poses_t013.py 生成，位姿与初始点云来自该来源，split.json 固定原划分）
 #   B0 = 介质关闭（等价 PGSR）；B6 = UW-PGSR 最终配置（全局介质 + 透射率加权 DA3 先验 + 透明度稀疏 0.02）
-#   输出 $UWGS_OUT/T013/<scene>/<source>_<variant>[_seedN]/；评测：eval.run_eval（渲染，测试视角用预测位姿）+ scripts/e2e/eval_t013.py
+#   输出 $UWGS_OUT/T013/<scene>/<source>_<variant>[_seedN]/；评测：eval.run_eval（渲染，测试视角用预测位姿，只评有位姿的测试帧，见 $V/evalgt）+ scripts/e2e/eval_t013.py
 set -euo pipefail
 VAR=$1; SRC=$2; SCENE=$3; GPU=$4; SEED=${5:-0}
 ROOT=/shares2/mingde/ip
@@ -30,7 +30,7 @@ python $ROOT/src/uwgs_b/export_b.py -m $O --split test --out $O/test > $O/export
 python $ROOT/src/uwgs_b/export_b.py -m $O --split train --out $O/train >> $O/export.log 2>&1
 cd $ROOT
 cp $O/efficiency.json $O/test/efficiency.json
-python -m eval.run_eval --task T013 --dataset dtu_water --scene $SCENE --method ${SRC}_$VAR --seed $SEED --pred $O/test --gt $S \
+python -m eval.run_eval --task T013 --dataset dtu_water --scene $SCENE --method ${SRC}_$VAR --seed $SEED --pred $O/test --gt $V/evalgt \
   --resize-gt area --out $O/metrics.json > $O/run_eval.log 2>&1
 python scripts/e2e/eval_t013.py --run $O --scene $S > $O/eval_t013.log 2>&1
 echo "done ${SRC}_$VAR $SCENE seed$SEED"
