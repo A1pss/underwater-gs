@@ -26,7 +26,7 @@
 | [T009](T009-dtu-water.md) | 合成水下 DTU（DTU-Water）：有几何真值的可控浊度数据 | T002、T006 | 完成 | [报告](../reports/T009.md) | 15 扫描 × 4 档；真值深度反投影误差 0.16~0.23 mm；红通道透射率 1.00/0.61/0.37/0.15；与 SOTRUE NTU 无法可靠对应 |
 | [T010](T010-dtu-water-bench.md) | DTU-Water 基准：浊度升高时各方法的渲染与几何退化 | T003、T005、T006、T008、T009 | 完成 | [报告](../reports/T010.md) | 表面型方法 L0→L3 Chamfer 坏 2~3.7 倍，介质型几何一直差；PSNR 与 Chamfer 排序相关性 L0 0.60→L3 0.03；方向 B 要改进的是 L3 |
 | [T011](T011-dir-b-uwpgsr.md) | 方向 B（一）：PGSR + 逐像素介质成像（UW-PGSR） | T005、T009、T010 | 完成 | [报告](../reports/T011.md) | 最终配置 B6（介质 + 透射率加权 DA3 先验 + 透明度稀疏）：SeaThru 水体假表面 0.52~0.94→0~0.06；DTU-Water L3 Chamfer −24%；几何收益主要来自先验，介质参数不可辨识 |
-| [T012](T012-dir-b-real.md) | 方向 B（二）：真实水下数据（FLSea、SOTRUE）上的 UW-PGSR 评测与效率测量 | T007、T008、T011 | 进行中 | | 24 个运行排队中 |
+| [T012](T012-dir-b-real.md) | 方向 B（二）：真实水下数据（FLSea、SOTRUE）上的 UW-PGSR 评测与效率测量 | T007、T008、T011 | 完成 | [报告](../reports/T012.md) | FLSea 深度 AbsRel：PGSR 0.093、方向 A 最好 0.062、UW-PGSR 0.042；SOTRUE 清水/2 NTU 比 WaterSplatting 高 0.5~1.1 dB；B6 渲染 240 FPS、训练 22 分钟 |
 
 ## 后续任务（尚未编写）
 
