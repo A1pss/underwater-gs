@@ -27,6 +27,7 @@
 | [T010](T010-dtu-water-bench.md) | DTU-Water 基准：浊度升高时各方法的渲染与几何退化 | T003、T005、T006、T008、T009 | 完成 | [报告](../reports/T010.md) | 表面型方法 L0→L3 Chamfer 坏 2~3.7 倍，介质型几何一直差；PSNR 与 Chamfer 排序相关性 L0 0.60→L3 0.03；方向 B 要改进的是 L3 |
 | [T011](T011-dir-b-uwpgsr.md) | 方向 B（一）：PGSR + 逐像素介质成像（UW-PGSR） | T005、T009、T010 | 完成 | [报告](../reports/T011.md) | 最终配置 B6（介质 + 透射率加权 DA3 先验 + 透明度稀疏）：SeaThru 水体假表面 0.52~0.94→0~0.06；DTU-Water L3 Chamfer −24%；几何收益主要来自先验，介质参数不可辨识 |
 | [T012](T012-dir-b-real.md) | 方向 B（二）：真实水下数据（FLSea、SOTRUE）上的 UW-PGSR 评测与效率测量 | T007、T008、T011 | 完成 | [报告](../reports/T012.md) | FLSea 深度 AbsRel：PGSR 0.093、方向 A 最好 0.062、UW-PGSR 0.042；SOTRUE 清水/2 NTU 比 WaterSplatting 高 0.5~1.1 dB；B6 渲染 240 FPS、训练 22 分钟 |
+| [T013](T013-e2e.md) | A+B 端到端：前馈位姿与初始化接 UW-PGSR，浊度逐级升高时的渲染与几何 | T007、T010、T011、T012 | 进行中 | | DTU-Water 20 场景、SOTRUE 0/2 NTU；COLMAP/DA3 × PGSR/UW-PGSR |
 
 ## 后续任务（尚未编写）
 
