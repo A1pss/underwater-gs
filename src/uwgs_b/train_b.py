@@ -125,7 +125,12 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
                 zs.append(z[z > 0].median())
             zmed = float(torch.stack(zs).median())
         sigma0 = margs.sigma0 if margs.sigma0 > 0 else 0.1 / zmed
-        medium = Medium(margs.medium, sigma0=sigma0).cuda()
+        medium = Medium(margs.medium, sigma0=sigma0, linear=margs.medium_linear).cuda()
+        if margs.medium_init:  # T014：介质设为给定值（如 DTU-Water 的真值介质换算到场景单位）；配 --medium_lr 0 即固定
+            import json as _json
+            mi = _json.loads(open(margs.medium_init).read())
+            medium.set_params(mi["sigma_a"], mi["sigma_b"], mi["B_inf"])
+            print(f"[T014] medium init from {margs.medium_init}: {mi}")
         medium_opt = torch.optim.Adam(medium.parameters(), lr=margs.medium_lr)
         print(f"[T011] medium={margs.medium} sigma0={sigma0:.4g}（初始点中值深度 {zmed:.4g}）")
 
@@ -428,7 +433,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
                 print("\n[ITER {}] Saving Gaussians".format(iteration))
                 scene.save(iteration)
                 if medium is not None:  # T011
-                    torch.save({"mode": medium.mode, "state": medium.state_dict()},
+                    torch.save({"mode": medium.mode, "state": medium.state_dict(), "linear": medium.linear},
                                os.path.join(scene.model_path, "point_cloud", f"iteration_{iteration}", "medium.pt"))
                     
             # Densification
@@ -565,6 +570,8 @@ if __name__ == "__main__":
     parser.add_argument("--medium_lr", type=float, default=5e-3)
     parser.add_argument("--sigma0", type=float, default=-1.0)
     parser.add_argument("--medium_depth_detach", action="store_true")
+    parser.add_argument("--medium_linear", action="store_true")  # T014：介质项在线性 RGB 里算
+    parser.add_argument("--medium_init", default="")  # T014：介质初值 json（sigma_a、sigma_b、B_inf，场景单位）
     parser.add_argument("--seed", type=int, default=22)
     parser.add_argument("--depth_weight", default="none", choices=["none", "uniform", "conf", "trans", "conf_trans"])
     parser.add_argument("--depth_lambda", type=float, default=0.3)

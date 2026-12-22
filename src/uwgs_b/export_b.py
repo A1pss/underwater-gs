@@ -41,7 +41,7 @@ mp = Path(ds.model_path) / "point_cloud" / f"iteration_{it}" / "medium.pt"
 medium = None
 if mp.exists():
     ck = torch.load(mp)
-    medium = Medium(ck["mode"]).cuda()
+    medium = Medium(ck["mode"], linear=ck.get("linear", False)).cuda()
     medium.load_state_dict(ck["state"])
     medium.eval()
 bg = torch.zeros(3, device="cuda")
@@ -72,7 +72,7 @@ with torch.no_grad():
     if medium is not None and medium.mode == "global":
         sa, sb, binf = medium.params()
         (out / "medium.json").write_text(json.dumps({"sigma_a": sa.flatten().tolist(), "sigma_b": sb.flatten().tolist(),
-                                                     "B_inf": binf.flatten().tolist(), "iteration": it}, indent=1))
+                                                     "B_inf": binf.flatten().tolist(), "linear": medium.linear, "iteration": it}, indent=1))
 (out / "poses.txt").write_text("\n".join(poses) + "\n")
 (out / "intrinsics.json").write_text(json.dumps(intr, indent=1))
 print(f"uwpgsr {args.split}: {len(cams)} 张 -> {out}")
