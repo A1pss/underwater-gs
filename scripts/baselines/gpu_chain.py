@@ -2,7 +2,7 @@
 """通用 GPU 任务排队：命令文件每行一条，{gpu} 处填卡号。只在“没有其他用户进程、也没有本队列任务”的卡上启动，
 其他用户占卡时不启动、每 60 秒重查，绝不打断别人的进程（AGENTS.md 共用服务器规则）。
 
-    python scripts/baselines/gpu_chain.py --cmds cmds.txt --gpus 0,1,2,3 --log <目录>
+    python scripts/baselines/gpu_chain.py --cmds cmds.txt --gpus 2,3 --log <目录>
 """
 import argparse
 import subprocess
@@ -29,13 +29,15 @@ def any_procs(gpu: int) -> bool:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cmds", required=True)
-    ap.add_argument("--gpus", default="0,1,2,3")
+    ap.add_argument("--gpus", default="2,3")
     ap.add_argument("--log", required=True)
     ap.add_argument("--also-busy-if-own", action="store_true",
                     help="卡上有本用户其他进程（不属于本队列）时也视为占用")
     ap.add_argument("--max-per-gpu", type=int, default=0,
                     help="大于 0 时：卡上计算进程数（都是本用户的）少于该值才启动，可让一张卡同时跑多个任务")
     a = ap.parse_args()
+    if not set(a.gpus.split(",")) <= {"2", "3"}:   # 用户 2026-12-23：本项目只用 GPU 2、3，0、1 留给其他人
+        ap.error("本项目只允许使用 GPU 2 和 3")
     log = Path(a.log); log.mkdir(parents=True, exist_ok=True)
     cmds = [l.strip() for l in open(a.cmds) if l.strip() and not l.startswith("#")]
     gpus = [int(g) for g in a.gpus.split(",")]

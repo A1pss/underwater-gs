@@ -4,7 +4,7 @@
 共用服务器规则（AGENTS.md）：每个任务启动前检查该卡上有没有其他用户的进程；有就不在这块卡上启动，
 写一行到 <log 目录>/gpu_busy.log 并每 60 秒重查，绝不打断别人的进程。
 
-    python scripts/dir_a/job_queue.py --jobs jobs.txt --gpus 0,1,2,3 --log $UWGS_OUT/T007/queue
+    python scripts/dir_a/job_queue.py --jobs jobs.txt --gpus 2,3 --log $UWGS_OUT/T007/queue
 jobs.txt 每行：<method> <dataset> <scene> <init> [seed]；已完成（direct/metrics.json 与 ttpo/metrics.json 都在）的跳过；\n已训练完（有最终 checkpoint）但没评测的只做评测。
 """
 import argparse
@@ -75,9 +75,11 @@ def worker(gpu, q, log):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", required=True)
-    ap.add_argument("--gpus", default="0,1,2,3")
+    ap.add_argument("--gpus", default="2,3")
     ap.add_argument("--log", default=str(OUT / "T007" / "queue"))
     a = ap.parse_args()
+    if not set(a.gpus.split(",")) <= {"2", "3"}:   # 用户 2026-12-23：本项目只用 GPU 2、3，0、1 留给其他人
+        ap.error("本项目只允许使用 GPU 2 和 3")
     log = Path(a.log)
     log.mkdir(parents=True, exist_ok=True)
     q = queue.Queue()
