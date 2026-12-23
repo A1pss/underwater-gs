@@ -1,12 +1,12 @@
 # 论文最终使用的表格与图（工作计划第 30 步）
 
 - 维护：Claude。每张表、每张图都写明数据来源（`results/` 下的 CSV 或报告小节）和生成脚本，论文里的数字以这里列出的 CSV 为准。
-- 最后更新：2026-12-23（T013 的 SOTRUE 部分待补，标“待 T013”的位置跑完后填）
+- 最后更新：2026-12-23
 - 约定：PSNR 单位 dB；Chamfer 单位 mm（DTU 官方口径）；深度 AbsRel 无单位；种子数大于 1 时写均值 ± 标准差。
 
 ## 总体结构
 
-论文主线是“浑水里，渲染指标好不等于几何好；前馈几何先验 + 逐像素介质成像让表面型方法在浑水里既不长假表面、几何也更准”。对应四组证据：
+论文主线是“浑水里，渲染指标好不等于几何好；前馈深度先验 + 逐像素介质成像让表面型方法不再长假表面，位姿准确时浑水档几何也更准；从图像直接出发时，位姿精度成为新的瓶颈”。对应四组证据：
 
 | 章节 | 回答的问题 | 主要证据 |
 | --- | --- | --- |
@@ -80,15 +80,27 @@
 - 来源：`results/T012/depth.csv`、`results/T012/render.csv`。
 - 关键数：FLSea 深度平均 PGSR 0.093、A4 0.062、UW-PGSR B6 0.042；SOTRUE B6 31.93 / 33.22，WaterSplatting 31.45 / 32.14。
 
-### 表 6-1 完整流程：位姿来源 × 表面模型（T013，待 T013）
+### 表 6-1 完整流程：位姿来源 × 表面模型，DTU-Water（T013）
 
-- 内容：DTU-Water L0~L3 上 COLMAP+PGSR、COLMAP+UW-PGSR、DA3+PGSR、DA3+UW-PGSR 的 PSNR、Chamfer、位姿 ATE；真值位姿的 PGSR 与 UW-PGSR 作上限参照；分“DA3 位姿准”（scan24/37/63）和“DA3 位姿差”（scan105/114）两组。
-- 来源：`results/T013/dtu_level.csv`、`dtu_scene.csv`、`poses.csv`。
+- 来源：`results/T013/dtu_level.csv`（逐场景见 `dtu_scene.csv`，位姿见 `poses.csv`）。5 个扫描均值，PSNR / Chamfer，一个种子：
 
-### 表 6-2 SOTRUE 上的完整流程（T013，待 T013）
+  | 位姿 | 模型 | L0 | L1 | L2 | L3 |
+  | --- | --- | --- | --- | --- | --- |
+  | 真值 | PGSR | 29.85 / 0.53 | 31.49 / 0.59 | 31.98 / 0.61 | 32.95 / 1.07 |
+  | 真值 | UW-PGSR | 30.23 / 0.53 | 32.19 / 0.55 | 33.03 / 0.59 | 34.65 / 0.82 |
+  | COLMAP | PGSR | 29.78 / 0.78 | 31.66 / 0.78 | 32.46 / 0.76 | 33.92 / 2.14 |
+  | COLMAP | UW-PGSR | 30.55 / 0.70 | 32.37 / 0.77 | 33.15 / 0.77 | 34.67 / 2.32 |
+  | DA3 | PGSR | 22.88 / 4.00 | 26.30 / 4.56 | 28.34 / 4.79 | 30.68 / 5.01 |
+  | DA3 | UW-PGSR | 23.52 / 3.83 | 27.05 / 4.33 | 29.12 / 4.83 | 31.59 / 5.13 |
+  | DA3+BA | UW-PGSR | 30.46 / 0.78 | 32.23 / 3.19 | 32.00 / 2.74 | 33.91 / 3.15 |
 
-- 内容：清水、2 NTU，四个组合 3 种子 PSNR；与方向 A（T007 DA3 + WaterSplatting）并列。
-- 来源：`results/T013/sotrue.csv`、`results/T007/sotrue.csv`。
+- 必须一起写的说明：L1~L3 的 DA3+BA 均值被 BA 发散或没做 BA 的场景拉高（收敛的 12 个场景与 COLMAP 相当）；COLMAP 的 L3 均值被 scan63、105 掉帧拉高；COLMAP 位姿下 UW-PGSR 没有稳定的几何收益。
+- 配图：图 6-1、图 6-2。
+
+### 表 6-2 完整流程：SOTRUE 真实浑水（T013）
+
+- 来源：`results/T013/sotrue.csv`、`results/T007/sotrue.csv`（方向 A 用 direct 列）；成表见 `reports/T013.md`。
+- 关键数（2 NTU）：COLMAP+PGSR 28.32、COLMAP+UW-PGSR 33.54、DA3+PGSR 34.87、DA3+UW-PGSR 33.03。两个改进单独用都有效，但不叠加。
 
 ### 表 6-3 效率（T012 + T013，工作计划第 29 步）
 
@@ -114,6 +126,12 @@
 - 结论：位姿求解只占全流程的很小一部分（COLMAP 不到 1 分钟，训练 22~25 分钟），前馈模型省下的时间对端到端耗时没有实际意义（与 T007 在 WaterSplatting 上的结论一致）；DA3 的代价是 13 GB 显存，比训练本身（约 2 GB）高得多。UW-PGSR 比 PGSR 训练略快、显存多 0.1 GB，渲染 FPS 从 536 降到 240（介质项每帧多一次逐像素计算），仍满足实时。
 - T013 各运行的训练时间是四卡共用、每卡最多 4 个任务时测的，只记录、不进论文。
 
+### 表 6-4 局限：介质参数可辨识与去水复原（T014）
+
+- 内容：B6、线性介质、线性 + 0 阶球谐、真值介质（上限）在 L1~L3 的复原 PSNR 与 σ 误差。
+- 来源：`results/T014/summary.csv`，成表见 `reports/T014.md`。
+- 关键数：复原 PSNR B6 17.8 / 14.8 / 12.9，真值介质 24.0 / 22.3 / 19.5。
+
 ## 图
 
 | 图 | 内容 | 文件 | 状态 |
@@ -125,5 +143,5 @@
 | 4-3 | 方向 A 消融 | `reports/figs/T008_ablation.png` | 已有 |
 | 5-1 | 浊度 × Chamfer / PSNR（核心图：渲染好不等于几何好） | `reports/figs/T010_chamfer.png`、`T010_psnr.png` | 已有 |
 | 5-2 | SeaThru 渲染与深度对比（假表面） | `reports/figs/T011_seathru.jpg` | 已有 |
-| 6-1 | 完整流程 Chamfer 随浊度（四组合 + 真值位姿参照） | 待 T013 | 待做 |
-| 6-2 | DTU-Water L3 网格对比（PGSR、WaterSplatting、COLMAP+PGSR、DA3+UW-PGSR） | 待 T013 | 待做 |
+| 6-1 | 完整流程 Chamfer / PSNR 随浊度（真值位姿作参照） | `reports/figs/T013_chamfer.png`、`T013_psnr.png` | 已有 |
+| 6-2 | DTU-Water L3 网格对比（scan24、37；真值位姿 / COLMAP / DA3） | `reports/figs/T013_mesh.jpg` | 已有 |
