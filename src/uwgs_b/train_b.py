@@ -551,6 +551,9 @@ def training_report(tb_writer, iteration, Ll1, loss, l1_loss, elapsed, testing_i
 
 if __name__ == "__main__":
     torch.set_num_threads(8)
+    # 共用服务器：限制本进程显存（默认 10 GB，正常运行 < 5 GB），高斯数失控时只让自己 OOM，不挤掉同卡的其他任务
+    _cap = float(os.environ.get("UWGS_MAX_MEM_GB", "10")) * 1024 ** 3
+    torch.cuda.set_per_process_memory_fraction(min(1.0, _cap / torch.cuda.get_device_properties(0).total_memory))
     # Set up command line argument parser
     parser = ArgumentParser(description="Training script parameters")
     lp = ModelParams(parser)
